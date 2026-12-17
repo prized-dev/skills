@@ -21,20 +21,20 @@ npx plugins add prized-dev/skills
 
 ## ChatGPT and Codex
 
-[`chatgpt/`](chatgpt/) is a separate plugin for OpenAI's plugin directory, which ChatGPT and Codex share: the same two skills, with Codex in place of Claude Code, and a third of its own that sets up a Prized box as a remote workspace in the ChatGPT desktop app. It is desktop only, since it runs the `prized` CLI in a local thread. Codex and the ChatGPT desktop app install it from this repo's Codex marketplace:
+[`chatgpt/`](chatgpt/) is a separate plugin for OpenAI's plugin directory, which ChatGPT and Codex share. It connects ChatGPT to Prized's hosted MCP server (signing in on Prized's own page) and adds skills that use its tools: work on your boxes, run code in sandboxes, and a getting-started skill. It works in ChatGPT on the web, the phone and the desktop app, and in Codex; one optional skill opens a box as a remote workspace in the desktop app. To test it, add the server as a custom MCP server in ChatGPT, or install the whole plugin in the ChatGPT desktop app or Codex from this repo's Codex marketplace:
 
 ```bash
 codex plugin marketplace add prized-dev/skills
 codex plugin add prized@prized
 ```
 
-`npx plugins add prized-dev/skills` also gives Codex this edition.
+[`chatgpt/README.md`](chatgpt/README.md) covers testing, building the upload ZIP and submitting it.
 
 ## This repository
 
 - `plugins/prized/`: the plugin, and only the plugin: its manifests, skills, icon, README and license.
 - `.claude-plugin/marketplace.json`: the marketplace that lists it.
-- `chatgpt/`: the separate ChatGPT and Codex plugin, outside `plugins/prized` so it never changes the Claude plugin. `.agents/plugins/marketplace.json` lists it for Codex.
+- `chatgpt/`: the separate ChatGPT and Codex plugin (`mcp.json` for the hosted server, and skills), outside `plugins/prized` so it never changes the Claude plugin. `.agents/plugins/marketplace.json` lists it for Codex.
 - `.github/`: the checks that run on every pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

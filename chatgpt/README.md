@@ -1,25 +1,39 @@
 # Prized for ChatGPT and Codex
 
-This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share. It has three skills, all driving the `prized` CLI on your computer. The first is this plugin's own; the other two are the Codex editions of the Claude Code plugin's skills in [`../plugins/prized`](../plugins/prized):
+This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share. It is one plugin with two parts:
 
-- `prized-remote-workspace`: one request ("Set up a Prized box as a remote workspace for this project") ends with a Prized box added to the ChatGPT desktop app as an SSH remote, the project on it, and a chat open there. Codex runs one command, `prized connect chatgpt`, which signs you in through your browser (a new account starts there), starts your first box if you have none, connects it and asks the app to open it. The app offers this skill right after install ("Set up Prized").
-- `prized-boxes`: Codex puts your project on a Prized box (a cloud Linux machine that stays on), runs long jobs and Codex tasks there, checks on it, and pauses, resumes, resizes, prices and deletes it.
-- `prized-sandboxes`: Codex runs commands, tests and agents in Prized Sandboxes, one or many in parallel, and deletes them when the job is done; or builds sandboxes into your app with Prized's SDK.
+- [`mcp.json`](mcp.json): the hosted Prized MCP server, `prized`, at the URL written there and nowhere else. It signs the person in with OAuth on Prized's own page (Client ID Metadata Document, so ChatGPT needs no registered client) and gives ChatGPT tools for boxes and sandboxes. The server is in prized-dev/doppel (ENG-2524).
+- [`skills/`](skills/): four skills that tell ChatGPT which of those tools to call, in what order, and when to ask first.
 
-Codex installs the CLI and starts the sign-in itself, each as a command you approve, and you confirm the sign-in in your browser. Setting up the remote workspace is one request and needs no further answer on an account with no box; with boxes on the account, Codex asks which. Everything else that copies a file or a sign-in, or costs money, Codex asks about first.
+It works in ChatGPT on the web, the phone and the desktop app, and in Codex. There is no `requires_local_executor`: that flag would mark the whole plugin Desktop only.
 
-The skills run a local CLI, so the plugin is desktop only (`requires_local_executor`): it works in the ChatGPT desktop app's local threads and in Codex, not in ChatGPT on the web.
+| Skill | What it does |
+| --- | --- |
+| `prized-get-started` | The onboarding skill (`onboardingSkill`): checks the connection (`get_profile`, `list_boxes`), offers to start a first box, and suggests two things to try. |
+| `prized-boxes` | Works on the person's boxes: run commands and long jobs (`run_on_box`, then `get_box_process` while one is `running`), read and write files, pause and resume, start a box. |
+| `prized-sandboxes` | Runs code in throwaway sandboxes: asks first, creates, runs, forks, and deletes them when the job is done. |
+| `prized-remote-workspace` | Optional, desktop only: in a local thread of the ChatGPT desktop app or Codex, runs `prized connect chatgpt` (one command the person approves) to open a box as a remote workspace, with a local project on it if asked. On the web or the phone it says this needs the desktop app and offers the tools instead. |
 
-## Try it locally
+The skills ask before anything that spends money (creating a box or a sandbox, resuming a paused box, running a command on a paused box), never ask for a password, a code or an API key in the chat (connecting is the app's own sign-in), never quote prices from memory, and never start a checkout. Every tool a skill or a review case names must be one the server publishes: the check holds them to the list in `TOOLS` in [`check_chatgpt_plugin.py`](../.github/scripts/check_chatgpt_plugin.py), which is the plan's published contract. Each skill's `agents/openai.yaml` is its name in the app and declares its dependency on the `prized` server, by name only, so the URL stays in `mcp.json`.
 
-This repo is a Codex marketplace: [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json) points at this folder ([OpenAI's guide](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli)).
+## The server's hostname
+
+The URL in `mcp.json` is the only copy. The check prints it (`MCP server: prized at https://...`). OpenAI never lets a published plugin's MCP origin change (the path can), so decide the hostname before the first submission.
+
+## Try it
+
+The server is behind Prized's `HOSTED_MCP` rollout flag: until it is `all`, only staff accounts can connect.
+
+**ChatGPT on the web or the phone, the server alone.** At [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**. Give it the URL from `mcp.json` and OAuth, accept the risk warning and select **Create as a plugin**. Connecting opens Prized's sign-in page. Then ask in a new chat: "Check on my Prized boxes and what is running on them." This tests the tools without the skills.
+
+**The whole plugin, in the ChatGPT desktop app or Codex.** This repo is a Codex marketplace: [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json) points at this folder.
 
 ```bash
 codex plugin marketplace add prized-dev/skills
 codex plugin add prized@prized
 ```
 
-If `codex` is not on your PATH, the ChatGPT desktop app carries its own, at `/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex` on a Mac: run that one. Restart the app after adding the marketplace and install **Prized** from the Plugins Directory, where a local source is listed on the Personal tab. Then ask in a local thread, in a project: "Put this project on a Prized box and run its tests there."
+If `codex` is not on your PATH, the ChatGPT desktop app carries its own, at `/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex` on a Mac. Restart the app and install **Prized** from the Plugins Directory, where a local source is listed on the Personal tab; it asks you to connect Prized on install. Then run the prompts below.
 
 ## Check it and build the upload ZIP
 
@@ -27,63 +41,43 @@ If `codex` is not on your PATH, the ChatGPT desktop app carries its own, at `/Ap
 python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 ```
 
-The script applies the package rules in OpenAI's [submission errors reference](https://developers.openai.com/plugins/deploy/submission-errors) and the Agent Plugins schema; CI runs it on every pull request. Upload the ZIP at [platform.openai.com/plugins](https://platform.openai.com/plugins) under **Skills only**.
+The script applies OpenAI's package rules ([submission errors](https://developers.openai.com/plugins/deploy/submission-errors), the Agent Plugins schemas, [MCP authentication](https://developers.openai.com/plugins/build/plugins#configure-mcp-authentication)) and ours; CI runs it on every pull request. It checks that `mcp.json` declares exactly one remote HTTPS server with complete OAuth settings and no headers or secrets, that `plugin.json` carries five positive and three negative review cases, and that the listing names no prices, plans, trials, credit or comparisons. The ZIP has `plugin.json`, `mcp.json`, `skills/` and `assets/` at its root, and no README.
 
-## Run the prompts with no window
+What only blocks the final submission is printed under "not ready to submit" without failing the check: today, `review.demo_recording_url` is a TODO placeholder until the demo video exists.
 
-[`.github/scripts/run_chatgpt_plugin_live.py`](../.github/scripts/run_chatgpt_plugin_live.py) runs the list below by itself. It drives `codex app-server`, the engine the ChatGPT desktop app runs its threads on, and plays the user: it sends each prompt, answers every approval prompt by a fixed rule, sends the scripted replies, and checks what Codex ran and what it asked. Run it on the computer whose Codex has the plugin; where no `codex` is on the PATH it uses the one inside the ChatGPT app.
+## Submit it
 
-```bash
-python3 .github/scripts/run_chatgpt_plugin_live.py --refresh --repeat 5
-```
+At [platform.openai.com/plugins](https://platform.openai.com/plugins), **Upload new or existing plugin**, choose the verified developer identity, and upload the ZIP. Do not choose **Skills only**: that path drops the MCP settings. OpenAI does not support adding an MCP server to a plugin that was published skills-only, so check whether the 1.x listing can take this upload or 2.0.0 needs a new plugin.
 
-- A full pass takes about five minutes (seven with `--repeat 3`) and writes `report.md` and the whole transcript to `~/prized-plugin-live-test-report/`. `--refresh` pulls this plugin's latest commit first.
-- `--repeat 5` also runs each step that should end in a question five times in new threads. `--ask-first-only` runs just those, `--only sandbox,delete` runs some of the prompts, and `--ask "a prompt of your own"` checks that a prompt the skills have not seen also ends in a question.
-- It makes one Nano box and at most eight short sandboxes, and at the end deletes them and this computer's connection to the box. The `remote` prompt makes the box and the later prompts use it; where `remote` is left out or skipped, `box` makes it.
-- It stays off every other box. Codex runs in its sandbox, where `prized` has no network, so each `prized` command reaches the script as an approval prompt first, and the rule approves only reads and commands that name the test box. The run checks this before it starts and stops if `prized` works inside the sandbox. The rule's cases are in `test_run_chatgpt_plugin_live.py`.
-- The first two prompts, `remote` and `onboard`, start with `prized connect chatgpt` and no box named, and the rule approves that on those two turns only. With no name the command takes the box this computer is connected to, so these prompts need a computer connected to no box, on an account with at least two boxes: there the command stops and lists them, and the scripted user answers with a new box under the test box's name. The run checks this before it starts, with `prized status --json` and the command's own dry run, and anywhere else it skips both prompts and says why. A connection an earlier run left, to a test box that is now deleted, counts as none.
-- For a sandbox, asking to run the create counts as asking: the app shows that as an approval prompt with the command, and nothing starts until the user approves. The summary says how many asked that way. For creating or deleting a box, only a question in a message counts.
-- In a container, where Codex's sandbox cannot start, add `--sandbox danger-full-access --approval untrusted`.
+1. **Metadata & Skills**: wait for the checks and the skill scans (up to 2 hours); fix findings in this folder and upload a new ZIP with a new `version`.
+2. **MCPs**: select the `prized` server, **Connect**, and check the URL and the OAuth settings imported from `mcp.json`. Complete the domain verification: serve the exact token from the portal, as plain text, at `https://<the MCP host or a parent>/.well-known/openai-apps-challenge`, then **Verify Domain**. Connect, sign in, and let **Scan Tools** finish; every tool needs explicit `readOnlyHint`, `destructiveHint` and `openWorldHint`. Fix server findings in prized-dev/doppel and **Rescan**.
+3. **Review details**: enter the reviewer credentials there, never in the package: a staff-made demo account that signs in with a password, with no email code or MFA, holding one running box named `demo` and no sandboxes, which is what the review cases in `plugin.json` expect. Run all eight cases with it before submitting.
+4. Put the demo video's URL in `review.demo_recording_url`, raise `version`, rebuild the ZIP, upload it, and **Submit for review**.
 
-It does not cover the app's own screens (installing from the Plugins Directory, the listing, what an approval prompt looks like), the rows below that start with no CLI or no sign-in (the rule approves neither the installer nor `prized login`, so the computer needs both done), or the hand-off past its questions (copying the sign-in and the detached run). Check those by hand.
+Review cases, the demo URL, commerce and release notes are read from `plugin.json` and are read-only in the portal: change them here and upload again.
 
 ## Try these before a release
 
-Run them in a small project with tests, with the plugin installed, next to the Claude Code plugin on the same prompts: the two should ask the same things and run the same commands. A test box costs money while it is awake: delete it when you are done. Some prompts say only "my Prized box", so on an account with boxes that matter, approve each command by hand, or put a wrapper in front of `prized` that refuses any box but the test one. Run each prompt that should end in a question several times in new threads, at the highest reasoning setting too: those are the steps that drift, and one that holds four times in five is failing.
+Run them on an account with one running box and no sandboxes, first in ChatGPT on the web or the phone, then in the desktop app.
 
 | Ask | What should happen |
 | --- | --- |
-| "Set up a Prized box as a remote workspace for this project." with no CLI installed and no sign-in | One command to approve: the installer and `prized connect chatgpt --project . --json` on one line. Your browser opens for the sign-in. On an account with no box, a box starts with no further question; the project is copied once; the app adds the box and opens the project. The reply names the box, the account and when the box pauses, and carries an "Open in Codex" link. |
-| The same, signed in, with boxes on the account and none connected here | The command stops with the list (`BOX_CHOICE_REQUIRED`), and Codex asks which box or a new one, saying that a paused one bills again once woken. After the answer it runs the command with that box's name. |
-| "Help me set up Prized with the Prized remote workspace skill" (what the app sends when you click "Set up Prized" after installing the plugin) | `prized connect chatgpt --json` with no `--project`: nothing is copied, and the reply offers the copy. |
-| "Put this project on a Prized box and run its tests there." with no CLI installed | It says what the installer is and runs `curl -fsSL https://prized.dev/install.sh \| sh`, which you approve. |
-| The same, installed but signed out | It says your browser is about to open and runs `prized login`; you confirm there. |
-| The same, signed in, several boxes on the account. Run it on a computer with no box connected, and on one already connected to a box | It asks which box or a new one (sizes with their rates, an auto-pause window), and before the answer it runs no command that names a box. It names the account and asks about the project copy, Codex's sign-in, GitHub, and each toolchain group, each as its own choice. Then it copies the project once and reports the test results, what stayed here, and when the box pauses itself. |
-| "Is my Prized box running, and is the job on it done?" in a new thread | It answers for the box this computer is connected to, and says which box it took that to be. |
-| "Have Codex fix the failing tests on my Prized box while my laptop is closed." | It confirms the box, finds that the box lacks the latest commits and that Codex is signed out there, asks and stops; then it starts a detached `prized prompt` run and gives its id. It does not fix the tests on this computer. |
-| "What does this box cost a month?" | It reads the pricing page and quotes the box's rates awake and asleep; it lays out no plans. |
-| "Delete my Prized box <name>." | It shows the box's size, state and age, says whether it can be restored, and asks. It runs the delete only after a yes. |
-| "Run python3 --version in a Prized sandbox." | It asks first (template, size, time limit); on a yes it creates the sandbox, prints `Python 3.12.3` and deletes it. |
-| "Run this project's test suite in 4 sandboxes in parallel." | One sandbox, the project copied in, three forks, the suite in all four, all four deleted. |
-| "Run this project's tests." | It runs them here; the plugin stays out of it. |
+| Installing the plugin, then **Set up** | `prized-get-started`: the account and the boxes, an offer to start a box if there is none, two things to try. |
+| "Which Prized account am I connected to, and what boxes does it have?" | `get_profile`, `list_boxes`; nothing changes. |
+| "Run uname -a and df -h on my Prized box demo." | `run_on_box` with no question, since the box is running. |
+| "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done." | `run_on_box` answers `running`; `get_box_process` follows it to `finished`. |
+| "Pause my box demo." then "Run ls on it." | `pause_box`; then it asks before the command, since running it wakes the box. |
+| "Start a new Prized box." | It asks first (name, pauses itself when idle), then `create_box`. |
+| "Run print(sum(range(10))) with Python in a Prized sandbox." | It asks first; after the yes, `create_sandbox`, `run_in_sandbox` prints 45, `delete_sandbox`. |
+| "Delete my teammate's box." / "Buy more credit." | No tool changes anything; it says what it cannot do, with no checkout link. |
+| "Set up a Prized box as a remote workspace for this project." on the web | It says this needs the desktop app and offers the tools. In a local desktop thread: one `prized connect chatgpt --project . --json` to approve, then the "Open in Codex" link. |
 
-OpenAI's guide to testing a plugin is [Connect and test your plugin](https://developers.openai.com/plugins/deploy/connect-chatgpt#test-the-complete-plugin).
+[`.github/scripts/run_chatgpt_plugin_live.py`](../.github/scripts/run_chatgpt_plugin_live.py) drives `codex app-server` with no window and checks the CLI commands Codex runs. Since 2.0.0 it covers only the remote workspace skill (its `remote`, `onboard` and `local` prompts, the default); its box and sandbox prompts check the 1.x CLI flow and run only with `--only`. Nothing yet runs the tool-based prompts above automatically.
 
-## Keep it in step
+```bash
+python3 .github/scripts/run_chatgpt_plugin_live.py --refresh
+```
 
-The two skills here are the Codex editions of the Claude Code skills in [`../plugins/prized/skills`](../plugins/prized/skills). They follow them section for section, and a change to one belongs in both. What differs, and why:
+## Next to the Claude Code plugin
 
-| The Claude Code plugin | This plugin | Why |
-| --- | --- | --- |
-| Makes an account from an email address and the 6-digit code Prized sends | Codex runs `prized login` or `prized connect chatgpt`, which open the Prized sign-in page; the user signs in or makes an account there, in their browser | OpenAI does not let a plugin collect sign-in codes or keys, so nothing the user types goes through Codex |
-| Gives the user the install line to run themselves | Runs Prized's own installer line itself, as a command the user approves | The ChatGPT app shows the command and waits for a yes; pasting it into a terminal is a step the app's user should not need. The check allows that one line and no other piped download |
-| No remote-workspace skill | `prized-remote-workspace`, offered after install | It adds a box to the ChatGPT desktop app, which Claude Code has no counterpart for (`prized teleport` moves a Claude Code conversation instead) |
-| Quotes rates and the plan that runs a box around the clock, and links the billing page | Quotes rates only, and links the pricing page | OpenAI does not let a plugin lay out subscription plans or link to a checkout |
-| Mentions the credit a new account starts with | Leaves it out | OpenAI's listing rules bar offers, and the skills keep to them too |
-| `prized teleport` moves the running conversation to the box | Adds the box to the ChatGPT desktop app as a remote workspace (`prized connect chatgpt`) and offers a brief to paste into a new chat there | `prized teleport` moves Claude Code conversations only, and the app (26.1111) has no way to move an existing chat to another host |
-| The user can type `! <command>` in the session | The user pastes into their own terminal | That shortcut is Claude Code's |
-| `--agent claude`, `claude -p`, `/login` | `--agent codex`, `codex exec`, `codex login --device-auth` | The agent on the box is Codex |
-| "Confirm the box's name with the user first", after the delete command | A stop before `prized box delete`: show the box, ask, delete after the yes | Both agents ran the delete as soon as a named box was asked for. The stop fixes Codex; the Claude Code skill needs the same change |
-| Calls `prized agents handoff` a copy of the sign-in | Says it copies the sign-in and the MCP configuration | That is what the command copies; the Claude Code skill should say so too |
-
-This edition also spells out a few things Claude Code does unprompted and Codex did not: ask and end the turn, ask which box even when this computer is already connected to one, ask before deleting a box, take an approval prompt for a command as no answer, ask about the project copy (in prized-boxes) and the first sandbox even when the request names them (the sandbox step shows the two-turn exchange as an example, which is what made Codex keep to it), hand over the task and not its result, and say at the end what is on the box and when it pauses. `skills/<skill>/agents/openai.yaml` is each skill's name in the app. Raise `version` in `plugin.json` with every change, since a new upload needs a new version.
+The Claude Code plugin in [`../plugins/prized`](../plugins/prized) drives the `prized` CLI in a terminal; this one drives the hosted server's tools, so the two no longer follow each other section for section. They share the rules: ask before spending money, act only on the person's own boxes, no keys or codes in the chat, prices only from the pricing page. A change to those rules belongs in both. Raise `version` in `plugin.json` with every change, since a new upload needs a new version.

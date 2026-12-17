@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
 """Check the ChatGPT plugin in chatgpt/ against OpenAI's published package rules.
 
-OpenAI has no public offline validator: the submission portal validates the
-ZIP on upload. This script applies the rules OpenAI documents, so a mistake
-shows up here first:
+The plugin is one hosted MCP server (chatgpt/mcp.json) plus skills, for
+ChatGPT on the web, the phone and the desktop app, and Codex. OpenAI has no
+public offline validator: the submission portal validates the ZIP on upload.
+This script applies the rules OpenAI documents, so a mistake shows up here
+first:
 
   https://developers.openai.com/plugins/deploy/submission-errors
-  https://developers.openai.com/plugins/deploy/submission#manifest-fields
-  https://developers.openai.com/plugins/deploy/desktop-only
+  https://developers.openai.com/plugins/deploy/submission#automatically-provide-submission-and-review-information
+  https://developers.openai.com/plugins/build/plugins#configure-mcp-authentication
+  https://developers.openai.com/plugins/build/skills#connect-skills-to-mcp-tools
+  https://developers.openai.com/plugins/plugin-guidelines
   https://agent-plugins.org/schemas/1.0.0/plugin.schema.json
 
 It also enforces rules of our own: the package names Codex, never Claude
-(this edition is for OpenAI's directory), nothing in the package quotes a price, and the package keeps out
-what the Claude plugin keeps out (.github/scripts/test_plugin.py): scripts and
-other non-text files, a download piped into a shell, and an API key read from
-the environment.
+(this edition is for OpenAI's directory); nothing in it quotes a price, and
+the listing says nothing of plans, trials or credit; every tool a skill or a
+review case names is one the hosted server publishes (TOOLS); and the package
+keeps out what the Claude plugin keeps out (.github/scripts/test_plugin.py):
+scripts and other non-text files, a download piped into a shell, and an API
+key read from the environment.
 
   python3 .github/scripts/check_chatgpt_plugin.py chatgpt
   python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 
 Standard library only. Exit 0 when the package passes, 1 with a list of
-problems otherwise.
+problems otherwise. What only blocks the final submission (the demo video
+URL) is printed under "not ready to submit" and does not fail the check.
 """
 
 from __future__ import annotations
@@ -35,6 +42,26 @@ import zipfile
 from pathlib import Path
 
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+# The hosted server's tools: a published contract (docs/plans/hosted-mcp.md in prized-dev/doppel).
+TOOLS = frozenset({
+    "get_profile", "list_boxes", "create_box", "resume_box", "pause_box", "run_on_box", "get_box_process",
+    "stop_box_process", "read_box_file", "write_box_file", "list_sandboxes", "create_sandbox", "run_in_sandbox",
+    "read_sandbox_file", "write_sandbox_file", "fork_sandbox", "pause_sandbox", "resume_sandbox", "delete_sandbox",
+})
+# A backticked name in a skill that reads as one of those tools.
+TOOL_LIKE = re.compile(r"`([a-z]+(?:_[a-z]+)*_(?:box|boxes|sandbox|sandboxes|file|process|profile))`")
+# OAuth fields of a remote server's extensions["com.openai"].auth (Package your plugin, OAuth configuration reference).
+AUTH_KEYS = {"type", "authorizationUrl", "tokenUrl", "registrationUrl", "client", "authorizationServerBase", "resource",
+             "baseScopes", "defaultScopes", "oidcEnabled", "oidcConfigurationUrl", "oidcUserinfoEndpoint",
+             "oidcScopesSupported"}
+AUTH_URLS = ("authorizationUrl", "tokenUrl", "registrationUrl", "authorizationServerBase", "resource",
+             "oidcConfigurationUrl", "oidcUserinfoEndpoint")
+SECRET_KEY = re.compile(r"secret|password|passwd|api_?key|private_?key|access_?token|refresh_?token|bearer|credential",
+                        re.I)
+CASE_KEYS = {"description", "prompt", "tools_triggered", "expected_behavior", "file_attachment_urls",
+             "expected_output_url"}
+REVIEW_KEYS = {"test_cases", "demo_recording_url", "commerce", "commerce_description"}
 ROOT_KEYS = {"$schema", "name", "version", "description", "author", "homepage",
              "repository", "license", "keywords", "extensions"}
 AUTHOR_KEYS = {"name", "email", "url"}
@@ -51,7 +78,12 @@ HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 UNSUPPORTED_CATEGORIES = ("Cc", "Cf", "Zl", "Zp")
 PRICE = re.compile(r"\$\s?\d")
 PROMO = re.compile(r"free (credit|trial|tier)|\btrial\b|no card|discount|promo|coupon", re.I)
-FORBIDDEN_FILES = (".app.json", ".mcp.json", "mcp.json", "hooks", ".claude-plugin", ".codex-plugin")
+# The listing (guidelines 1.3, 5.1): no pricing, plans, trials, credit or promotions, and no comparisons.
+LISTING_COMMERCE = re.compile(r"\b(pric(e|es|ed|ing)|plans?|subscri\w*|trials?|credits?|free|discounts?|promo\w*|coupons?"
+                              r"|upgrade\w*|checkout|cheap\w*|billing|offer)\b|[$€£]|%\s*off\b", re.I)
+COMPARISON = re.compile(r"\b(better|faster|cheaper|easier|safer) than\b|\bvs\b\.?|\bversus\b|\bcompared (to|with)\b"
+                        r"|\balternative to\b|\bunlike\b", re.I)
+FORBIDDEN_FILES = (".app.json", ".mcp.json", "hooks", ".claude-plugin", ".codex-plugin")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg")
 # Text and images only: no scripts or programs in the package.
 ACCEPTED = (".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp")
@@ -151,16 +183,78 @@ def front_matter(text: str) -> tuple[dict[str, str], str] | None:
     return fields, text[end + 4:].lstrip("-\n")
 
 
-def check_skill_agent(entry: Path, problems: list[str]) -> None:
-    """skills/<skill>/agents/openai.yaml, in the plain two-level form ours uses:
+def unquote(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def read_agent_yaml(lines: list[str]) -> dict[str, dict[str, object]] | str:
+    """The plain YAML our agents/openai.yaml files use, or why this check cannot read it:
 
         interface:
           display_name: "..."
-          short_description: "..."
+        dependencies:
+          tools:
+            - type: "mcp"
+              value: "prized"
+
+    Top-level keys are mappings; their keys hold a scalar, or a list of scalars or of one-level mappings.
     """
+    sections: dict[str, dict[str, object]] = {}
+    current: dict[str, object] | None = None
+    items: list[object] | None = None  # the list being read, under a second-level key with no value
+    item: dict[str, str] | None = None  # the mapping being read, in that list
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if "\t" in line:
+            return "this check reads plain `key: value` lines with two-space indentation only"
+        indent = len(line) - len(line.lstrip(" "))
+        text = line.strip()
+        if indent == 4 and text.startswith("- ") and items is not None:
+            entry = text[2:].strip()
+            key, sep, value = entry.partition(":")
+            if sep and key.strip() and " " not in key.strip():
+                item = {key.strip(): unquote(value.strip())}
+                items.append(item)
+            else:
+                item = None
+                items.append(unquote(entry))
+            continue
+        if indent == 6 and item is not None:
+            key, sep, value = text.partition(":")
+            if not sep or not key.strip() or not value.strip():
+                return "this check reads plain `key: value` lines with two-space indentation only"
+            item[key.strip()] = unquote(value.strip())
+            continue
+        key, sep, value = text.partition(":")
+        key, value = key.strip(), value.strip()
+        if not sep or not key:
+            return "this check reads plain `key: value` lines with two-space indentation only"
+        if indent == 0:
+            if value:
+                return f"{key} must be a mapping"
+            current, items, item = sections.setdefault(key, {}), None, None
+        elif indent == 2 and current is not None:
+            item = None
+            if value:
+                current[key], items = unquote(value), None
+            else:
+                items = []
+                current[key] = items
+        else:
+            return "this check reads plain `key: value` lines with two-space indentation only"
+    return sections
+
+
+def check_skill_agent(entry: Path, server: tuple[str, str] | None, problems: list[str]) -> None:
+    """skills/<skill>/agents/openai.yaml: the skill's name in the app, and its dependency on the plugin's
+    MCP server, declared as OpenAI's skills guide shows (Build skills, Connect skills to MCP tools)."""
     path = entry / "agents" / "openai.yaml"
     where = f"skills/{entry.name}/agents/openai.yaml"
     if not path.exists() and not path.is_symlink():
+        problems.append(f"{where}: required; it declares the skill's dependency on the plugin's MCP server")
         return
     if path.is_symlink() or not path.is_file():
         problems.append(f"{where}: must be a regular file")
@@ -170,50 +264,62 @@ def check_skill_agent(entry: Path, problems: list[str]) -> None:
     except UnicodeDecodeError:
         problems.append(f"{where}: not UTF-8")
         return
-    sections: dict[str, dict[str, str]] = {}
-    current: dict[str, str] | None = None
-    for line in lines:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        key, sep, value = line.strip().partition(":")
-        value = value.strip()
-        if not sep or not key or "\t" in line:
-            problems.append(f"{where}: this check reads plain `key: value` lines only")
-            return
-        if not line.startswith(" "):
-            if value:
-                problems.append(f"{where}: {key} must be a mapping")
-                return
-            current = sections.setdefault(key, {})
-        elif current is None or not line.startswith("  ") or line.startswith("   "):
-            problems.append(f"{where}: this check reads one level of two-space indentation only")
-            return
-        else:
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-                value = value[1:-1]
-            current[key] = value
+    sections = read_agent_yaml(lines)
+    if isinstance(sections, str):
+        problems.append(f"{where}: {sections}")
+        return
     for key in sorted(set(sections) - {"interface", "policy", "dependencies"}):
         problems.append(f"{where}: {key} is not a supported key")
     ui = sections.get("interface")
     if ui is None:
         problems.append(f"{where}: interface is required when the file is included")
+    else:
+        for key in ("display_name", "short_description"):
+            value = ui.get(key, "")
+            if not isinstance(value, str) or not value.strip() or not text_ok(value, True):
+                problems.append(f"{where}: interface.{key} is required, one line of supported text")
+        if "default_prompt" in ui and (not isinstance(ui["default_prompt"], str) or not ui["default_prompt"].strip()
+                                       or not text_ok(ui["default_prompt"], True)):
+            problems.append(f"{where}: interface.default_prompt must be non-empty when provided")
+        shown = " ".join(str(v) for v in ui.values())
+        if re.search(r"\bClaude\b", shown):
+            problems.append(f"{where}: mentions Claude; this edition names Codex")
+        if PRICE.search(shown) or PROMO.search(shown):
+            problems.append(f"{where}: quotes a price or an offer")
+    deps = sections.get("dependencies", {})
+    for key in sorted(set(deps) - {"tools"}):
+        problems.append(f"{where}: dependencies.{key}: only dependencies.tools is supported")
+    tools = deps.get("tools", [])
+    if not isinstance(tools, list) or not all(isinstance(t, dict) for t in tools):
+        problems.append(f"{where}: dependencies.tools must be a list of mappings")
         return
-    for key in ("display_name", "short_description"):
-        if not ui.get(key, "").strip() or not text_ok(ui[key], True):
-            problems.append(f"{where}: interface.{key} is required, one line of supported text")
-    if "default_prompt" in ui and (not ui["default_prompt"].strip() or not text_ok(ui["default_prompt"], True)):
-        problems.append(f"{where}: interface.default_prompt must be non-empty when provided")
-    shown = " ".join(ui.values())
-    if re.search(r"\bClaude\b", shown):
-        problems.append(f"{where}: mentions Claude; this edition names Codex")
-    if PRICE.search(shown) or PROMO.search(shown):
-        problems.append(f"{where}: quotes a price or an offer")
+    if server is None:
+        return
+    name, url = server
+    mcp = [t for t in tools if t.get("type") == "mcp"]
+    for t in tools:
+        if t.get("type") != "mcp":
+            problems.append(f"{where}: dependencies.tools: type must be mcp")
+        elif t.get("value") != name:
+            problems.append(f"{where}: dependencies.tools: value {t.get('value')!r} is not the plugin's server ({name!r} in mcp.json)")
+        if t.get("transport") != "streamable_http":
+            problems.append(f"{where}: dependencies.tools: transport must be streamable_http, as mcp.json's server is")
+        if "url" in t and t["url"] != url:
+            # The server's URL lives in mcp.json alone; a copy here would drift when the hostname changes.
+            problems.append(f"{where}: dependencies.tools: url {t['url']!r} differs from mcp.json's {url!r}; leave it out")
+        if not str(t.get("description", "")).strip() or not text_ok(str(t.get("description", "")), True):
+            problems.append(f"{where}: dependencies.tools: description is required, one line")
+        for key in sorted(set(t) - {"type", "value", "description", "transport", "url"}):
+            problems.append(f"{where}: dependencies.tools: {key} is not a supported key")
+    if not mcp:
+        problems.append(f"{where}: declare the dependency on the plugin's MCP server under dependencies.tools "
+                        f"(type mcp, value {name!r})")
 
 
-def check_skills(root: Path, plugin_name: str, problems: list[str]) -> list[str]:
+def check_skills(root: Path, plugin_name: str, server: tuple[str, str] | None, problems: list[str]) -> list[str]:
     skills_dir = root / "skills"
     if not skills_dir.is_dir():
-        problems.append("skills/: missing; a skills-only plugin needs at least one skill")
+        problems.append("skills/: missing; the plugin needs at least one skill")
         return []
     names: list[str] = []
     for entry in sorted(skills_dir.iterdir()):
@@ -263,7 +369,9 @@ def check_skills(root: Path, plugin_name: str, problems: list[str]) -> list[str]
         if foreign_pipe_to_shell(text):
             problems.append(f"skills/{entry.name}/SKILL.md: pipes a download into a shell; only Prized's own installer line is allowed "
                             f"({' or '.join(OWN_INSTALLERS)})")
-        check_skill_agent(entry, problems)
+        for tool in sorted(set(TOOL_LIKE.findall(text)) - TOOLS):
+            problems.append(f"skills/{entry.name}/SKILL.md: `{tool}` is not a tool the Prized server publishes")
+        check_skill_agent(entry, server, problems)
         names.append(name)
     for stray in skills_dir.iterdir():
         if stray.is_file():
@@ -271,6 +379,186 @@ def check_skills(root: Path, plugin_name: str, problems: list[str]) -> list[str]
     if not names:
         problems.append("skills/: no valid skill")
     return names
+
+
+def url_ok(url: object, limit: int = 2048) -> bool:
+    """An absolute HTTPS URL with a host, no credentials and no fragment."""
+    return https_ok(url, limit) and "#" not in str(url) and bool(str(url).split("/")[2])
+
+
+def secret_keys(value: object, where: str) -> list[str]:
+    """Every key under value that names a secret: none belongs in the package."""
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if SECRET_KEY.search(str(key)):
+                found.append(f"{where}.{key}")
+            found += secret_keys(inner, f"{where}.{key}")
+    elif isinstance(value, list):
+        for i, inner in enumerate(value):
+            found += secret_keys(inner, f"{where}[{i}]")
+    return found
+
+
+def check_auth(auth: object, where: str, problems: list[str]) -> None:
+    """A remote server's OAuth settings, complete for the chosen client mode (Configure authentication for
+    submission): authorizationUrl and tokenUrl always, registrationUrl for dcr, clientId for provided, and
+    only mode in client for dcr and cimd."""
+    if not isinstance(auth, dict):
+        problems.append(f"{where}: required; the Prized server needs sign-in, so auth.type is oauth")
+        return
+    if auth.get("type") not in ("oauth", "mixed"):
+        problems.append(f"{where}.type: must be oauth (or mixed); public remote MCP submissions take no API keys "
+                        f"or fixed bearer tokens, and the Prized server needs sign-in")
+        return
+    for key in sorted(set(auth) - AUTH_KEYS):
+        problems.append(f"{where}.{key}: not an OAuth setting OpenAI documents")
+    for key in AUTH_URLS:
+        if key in auth and not url_ok(auth[key]):
+            problems.append(f"{where}.{key}: must be an absolute HTTPS URL with no credentials or fragment")
+    for key in ("authorizationUrl", "tokenUrl"):
+        if key not in auth:
+            problems.append(f"{where}.{key}: required for oauth, even when the server publishes OAuth metadata")
+    client = auth.get("client")
+    mode = client.get("mode") if isinstance(client, dict) else None
+    if mode not in ("provided", "dcr", "cimd"):
+        problems.append(f"{where}.client.mode: one of provided, dcr, cimd")
+    elif mode in ("dcr", "cimd") and set(client) != {"mode"}:
+        problems.append(f"{where}.client: for {mode}, include only mode")
+    elif mode == "provided":
+        if not isinstance(client.get("clientId"), str) or not client["clientId"].strip():
+            problems.append(f"{where}.client.clientId: required for provided")
+        for key in sorted(set(client) - {"mode", "clientId", "tokenEndpointAuthMethod"}):
+            problems.append(f"{where}.client.{key}: not allowed; enter a client secret in the portal, never in the ZIP")
+    if mode == "dcr" and "registrationUrl" not in auth:
+        problems.append(f"{where}.registrationUrl: required for dcr")
+    for key in ("baseScopes", "defaultScopes", "oidcScopesSupported"):
+        if key in auth and (not isinstance(auth[key], list)
+                            or not all(isinstance(s, str) and s.strip() and " " not in s for s in auth[key])):
+            problems.append(f"{where}.{key}: a list of scopes, each one word")
+
+
+def check_mcp(root: Path, problems: list[str]) -> tuple[str, str] | None:
+    """mcp.json: exactly one remote server, HTTPS, OAuth complete for its client mode, no headers, no secrets.
+    Returns the server's (name, url), or None when there is no usable one."""
+    path = root / "mcp.json"
+    if not path.is_file() or path.is_symlink():
+        problems.append("mcp.json: required at the plugin root; it declares the hosted Prized server")
+        return None
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        problems.append(f"mcp.json: not valid JSON ({e})")
+        return None
+    if not isinstance(doc, dict):
+        problems.append("mcp.json: must be a JSON object")
+        return None
+    if doc.get("$schema") != MCP_SCHEMA:
+        problems.append(f"mcp.json: $schema must be {MCP_SCHEMA}")
+    for key in sorted(set(doc) - {"$schema", "mcpServers"}):
+        problems.append(f"mcp.json: {key} is not allowed at the root")
+    for key in secret_keys(doc, "mcp.json"):
+        problems.append(f"{key}: no secrets in the package; enter them in the portal")
+    servers = doc.get("mcpServers")
+    if not isinstance(servers, dict) or len(servers) != 1:
+        problems.append("mcp.json: mcpServers must declare exactly one server (only one can be connected per plugin, "
+                        "and plugin-level review cases need exactly one)")
+        return None
+    (name, server), = servers.items()
+    where = f"mcp.json: mcpServers.{name}"
+    if not isinstance(name, str) or not NAME_SUBMIT.match(name):
+        problems.append(f"{where}: the server name must be lowercase letters, digits and single hyphens")
+    if not isinstance(server, dict):
+        problems.append(f"{where}: must be an object")
+        return None
+    if server.get("type") != "streamable-http":
+        problems.append(f"{where}.type: must be streamable-http, a remote server (a local one makes the plugin Desktop only)")
+    url = server.get("url")
+    if not url_ok(url, 1024):
+        problems.append(f"{where}.url: must be an absolute HTTPS URL with no credentials or fragment")
+    if "headers" in server:
+        problems.append(f"{where}.headers: not allowed; public remote MCP submissions take no server headers")
+    for key in sorted(set(server) - {"type", "url", "extensions", "headers"}):
+        problems.append(f"{where}.{key}: not allowed for a remote server")
+    ext = (server.get("extensions") or {}).get("com.openai") if isinstance(server.get("extensions"), dict) else None
+    if not isinstance(ext, dict):
+        problems.append(f"{where}.extensions.com.openai: required, with auth")
+        ext = {}
+    for key in sorted(set(ext) - {"auth"}):
+        problems.append(f"{where}.extensions.com.openai.{key}: not used by this plugin"
+                        + ("; review cases go in plugin.json" if key in ("test_cases", "review") else ""))
+    check_auth(ext.get("auth"), f"{where}.extensions.com.openai.auth", problems)
+    return (name, url) if isinstance(url, str) else None
+
+
+def check_review(review: object, problems: list[str]) -> None:
+    """extensions.com.openai.review: exactly five positive and three negative cases for the initial MCP review,
+    each with the fields OpenAI's reference requires, naming only tools the server publishes."""
+    where = "extensions.com.openai.review"
+    if not isinstance(review, dict):
+        problems.append(f"{where}: required; the MCP review needs its test cases")
+        return
+    for key in ("test_credentials", "reviewer_instructions"):
+        if key in review:
+            problems.append(f"review.{key}: never in the package; enter it in the portal")
+    for key in sorted(set(review) - REVIEW_KEYS - {"test_credentials", "reviewer_instructions"}):
+        problems.append(f"{where}.{key}: not a review field OpenAI documents")
+    if "commerce" in review and not isinstance(review["commerce"], bool):
+        problems.append(f"{where}.commerce: true or false")
+    if "commerce_description" in review and (not isinstance(review["commerce_description"], str)
+                                             or not text_ok(review["commerce_description"], True)):
+        problems.append(f"{where}.commerce_description: one line of text")
+    if "demo_recording_url" in review and not isinstance(review["demo_recording_url"], str):
+        problems.append(f"{where}.demo_recording_url: a string")
+    cases = review.get("test_cases")
+    if not isinstance(cases, dict):
+        problems.append(f"{where}.test_cases: required, with positive and negative lists")
+        return
+    for key in sorted(set(cases) - {"positive", "negative"}):
+        problems.append(f"{where}.test_cases.{key}: only positive and negative")
+    for kind, count, required in (("positive", 5, ("description", "prompt", "tools_triggered", "expected_behavior")),
+                                  ("negative", 3, ("description", "prompt"))):
+        listed = cases.get(kind)
+        if not isinstance(listed, list) or len(listed) != count:
+            problems.append(f"{where}.test_cases.{kind}: exactly {count} cases for the initial MCP review")
+            continue
+        for i, case in enumerate(listed):
+            at = f"{where}.test_cases.{kind}[{i}]"
+            if not isinstance(case, dict):
+                problems.append(f"{at}: must be an object")
+                continue
+            for key in required:
+                if not isinstance(case.get(key), str) or not text_ok(case[key], False):
+                    problems.append(f"{at}.{key}: required, non-empty text")
+            for key in sorted(set(case) - CASE_KEYS):
+                problems.append(f"{at}.{key}: not a test-case field OpenAI documents")
+            if len(str(case.get("description", ""))) > 4000:
+                problems.append(f"{at}.description: at most 4,000 characters")
+            if "tools_triggered" in case:
+                named = [t.strip() for t in str(case["tools_triggered"]).split(",")]
+                for tool in named:
+                    if tool not in TOOLS:
+                        problems.append(f"{at}.tools_triggered: {tool!r} is not a tool the Prized server publishes")
+            urls = case.get("file_attachment_urls", [])
+            if not isinstance(urls, list) or not all(url_ok(u) for u in urls):
+                problems.append(f"{at}.file_attachment_urls: a list of HTTPS URLs")
+            if "expected_output_url" in case and not url_ok(case["expected_output_url"]):
+                problems.append(f"{at}.expected_output_url: an HTTPS URL")
+
+
+def not_ready(root: Path) -> list[str]:
+    """What passes the package check but still blocks the final submission. Printed, never a failure."""
+    try:
+        m = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
+        review = m["extensions"]["com.openai"].get("review") or {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+    gaps = []
+    demo = review.get("demo_recording_url") if isinstance(review, dict) else None
+    if not isinstance(demo, str) or "TODO" in demo.upper() or not url_ok(demo):
+        gaps.append("review.demo_recording_url: a reviewer-accessible video URL replaces the placeholder "
+                    f"({demo!r}) before the plugin is submitted for review")
+    return gaps
 
 
 def check(root: Path) -> list[str]:
@@ -294,7 +582,8 @@ def check(root: Path) -> list[str]:
 
     for name in FORBIDDEN_FILES:
         if (root / name).exists():
-            problems.append(f"{name}: not allowed in a skills-only directory submission")
+            problems.append(f"{name}: not allowed in a directory submission; the hosted server goes in mcp.json")
+    server = check_mcp(root, problems)
 
     # Agent Plugins 1.0.0 schema.
     if m.get("$schema") != SCHEMA:
@@ -335,25 +624,19 @@ def check(root: Path) -> list[str]:
         ext = {}
     for key in ("apps", "hooks", "mcpServers", "skills"):
         if key in ext:
-            problems.append(f"extensions.com.openai.{key}: not allowed in a skills-only directory submission")
+            problems.append(f"extensions.com.openai.{key}: not allowed in a directory submission; "
+                            "declare the server in mcp.json")
     onboarding = ext.get("onboardingSkill")
     if onboarding is not None:
         # Codex reads it as a path to a SKILL.md below the plugin root (core-plugins/src/manifest.rs).
         if (not isinstance(onboarding, str) or ".." in onboarding.split("/") or not onboarding.endswith("/SKILL.md")
                 or not (root / onboarding.removeprefix("./")).is_file()):
             problems.append("extensions.com.openai.onboardingSkill: must be the path of a skill's SKILL.md in this plugin, "
-                            "such as skills/<name>/SKILL.md")
-    if ext.get("requires_local_executor") is not True:
-        problems.append("extensions.com.openai.requires_local_executor: must be true; the skill runs the prized CLI on the user's computer")
-    review = ext.get("review") or {}
-    if not isinstance(review, dict):
-        problems.append("extensions.com.openai.review: must be an object")
-        review = {}
-    if review.get("test_cases"):
-        problems.append("extensions.com.openai.review.test_cases: only for a plugin with exactly one MCP server")
-    for key in ("test_credentials", "reviewer_instructions"):
-        if key in review:
-            problems.append(f"review.{key}: never in the package; enter it in the portal")
+                            "such as ./skills/<name>/SKILL.md")
+    if "requires_local_executor" in ext:
+        problems.append("extensions.com.openai.requires_local_executor: remove it; it marks the whole plugin Desktop only, "
+                        "and the plugin works on the web and the phone too")
+    check_review(ext.get("review"), problems)
 
     ui = ext.get("interface")
     if not isinstance(ui, dict):
@@ -373,8 +656,8 @@ def check(root: Path) -> list[str]:
             isinstance(c, str) and text_ok(c, True) and len(c) <= 120 for c in caps):
         problems.append("interface.capabilities: at most 20 one-line labels of at most 120 characters")
     for field in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
-        if field in ui and not https_ok(ui[field]):
-            problems.append(f"interface.{field}: must be an HTTPS URL of at most 1,024 characters")
+        if not https_ok(ui.get(field)):
+            problems.append(f"interface.{field}: required for a remote MCP submission, an HTTPS URL of at most 1,024 characters")
     prompts = ui.get("defaultPrompt", [])
     prompts = [prompts] if isinstance(prompts, str) else prompts
     if not isinstance(prompts, list) or len(prompts) > 3:
@@ -415,15 +698,20 @@ def check(root: Path) -> list[str]:
                        + [str(x) for x in (prompts if isinstance(prompts, list) else [])])
     if PRICE.search(listing) or PROMO.search(listing):
         problems.append("interface: OpenAI does not allow prices, free trials or promotions in the listing")
+    for word in sorted({w.group(0).lower() for w in LISTING_COMMERCE.finditer(listing)}):
+        problems.append(f"interface: the listing says {word!r}; it may not mention pricing, plans, trials, credit "
+                        "or promotions (plugin guidelines 1.3 and 5.1)")
+    for words in sorted({w.group(0).lower() for w in COMPARISON.finditer(listing)}):
+        problems.append(f"interface: the listing says {words!r}; it may not compare Prized with other products")
     if re.search(r"\bClaude\b", listing):
         problems.append("interface: the listing mentions Claude; this edition names Codex")
-    if re.search(r"\b(MCP|Plugin)\b", str(ui.get("displayName", ""))):
+    if re.search(r"\b(MCP|plugin)\b", str(ui.get("displayName", "")), re.I):
         problems.append("interface.displayName: do not append MCP or Plugin to the name")
 
     if "release_notes" in pub and (not isinstance(pub["release_notes"], str) or not pub["release_notes"].strip()):
         problems.append("publication.release_notes: must be non-empty text")
 
-    check_skills(root, name, problems)
+    check_skills(root, name, server, problems)
     return problems
 
 
@@ -440,7 +728,7 @@ def build_zip(root: Path, out: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root", type=Path, help="the plugin folder, e.g. chatgpt")
-    ap.add_argument("--zip", type=Path, help="also write the upload ZIP here (plugin files at its root, no README)")
+    ap.add_argument("--zip", type=Path, help="also write the upload ZIP here (plugin.json, mcp.json and skills/ at its root, no README)")
     args = ap.parse_args(argv)
     problems = check(args.root)
     if problems:
@@ -449,6 +737,15 @@ def main(argv: list[str] | None = None) -> int:
             print("  - " + p)
         return 1
     print(f"{args.root}: passes OpenAI's documented package rules")
+    name, url = check_mcp(args.root, [])
+    host = url.split("/")[2]
+    # The hostname is an open decision, and the server's origin can never change once the plugin is published.
+    print(f"MCP server: {name} at {url} (host {host}; it cannot change after publication)")
+    gaps = not_ready(args.root)
+    if gaps:
+        print("not ready to submit:")
+        for gap in gaps:
+            print("  - " + gap)
     if args.zip:
         n = build_zip(args.root, args.zip)
         print(f"wrote {args.zip} ({n} files)")

@@ -24,16 +24,16 @@ CI runs the same checks. Never commit a key, a `.env` file or a token.
 
 ## The ChatGPT and Codex plugin
 
-`chatgpt/` is a separate plugin for OpenAI's plugin directory, with its own `plugin.json` and Codex editions of both skills, kept in step with the Claude Code ones ([what differs and why](chatgpt/README.md#keep-it-in-step)); `.agents/plugins/marketplace.json` lists it for Codex. It lives outside `plugins/prized`, so a change to it never changes the Claude plugin or its version. Raise `version` in `chatgpt/plugin.json` with every change to it. The same rules apply (text and images only, no keys from the environment), with one difference: its skills run Prized's own installer line themselves, on the user's approval, and no other piped download, plus OpenAI's (no price figures or offers in the package, no sign-in codes) and ours (the skills name Codex, never Claude). Check it, and build the ZIP to upload at platform.openai.com/plugins:
+`chatgpt/` is a separate plugin for OpenAI's plugin directory: its own `plugin.json`, an `mcp.json` that declares Prized's hosted MCP server, and skills that use the server's tools ([how it fits together](chatgpt/README.md)); `.agents/plugins/marketplace.json` lists it for Codex. It lives outside `plugins/prized`, so a change to it never changes the Claude plugin or its version. Raise `version` in `chatgpt/plugin.json` with every change to it. The same rules apply (text and images only, no keys from the environment), with one difference: the remote workspace skill runs Prized's own installer line itself, on the user's approval, and no other piped download. OpenAI's rules apply too (one remote server with OAuth and no secrets, five positive and three negative review cases, no prices, plans, trials or credit in the listing, no sign-in codes), and ours (the skills name Codex, never Claude, and only tools the server publishes). Check it, and build the ZIP to upload at platform.openai.com/plugins:
 
 ```sh
 python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 ```
 
-Before a release, run its prompts through Codex itself ([what this does](chatgpt/README.md#run-the-prompts-with-no-window)). It uses a real box and real sandboxes, so it is not part of CI:
+Before a release, run the prompts in [Try these before a release](chatgpt/README.md#try-these-before-a-release) by hand. For the remote workspace skill, the live runner drives Codex itself; it uses a real box, so it is not part of CI:
 
 ```sh
-python3 .github/scripts/run_chatgpt_plugin_live.py --refresh --repeat 5
+python3 .github/scripts/run_chatgpt_plugin_live.py --refresh
 ```
 
 ## Security

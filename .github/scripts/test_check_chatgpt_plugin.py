@@ -42,6 +42,9 @@ class CheckChatGPTPlugin(unittest.TestCase):
             self.assertEqual(checker.main([str(self.root), "--zip", str(out)]), 0)
         names = zipfile.ZipFile(out).namelist()
         self.assertIn("plugin.json", names)
+        self.assertIn("mcp.json", names)
+        self.assertIn("skills/prized-get-started/SKILL.md", names)
+        self.assertIn("skills/prized-get-started/agents/openai.yaml", names)
         self.assertIn("skills/prized-boxes/SKILL.md", names)
         self.assertIn("assets/icon.png", names)
         self.assertIn("skills/prized-boxes/agents/openai.yaml", names)
@@ -55,11 +58,13 @@ class CheckChatGPTPlugin(unittest.TestCase):
         self.write(m)
         self.assertTrue(any("shortDescription" in p for p in checker.check(self.root)))
 
-    def test_desktop_only_flag_required(self) -> None:
-        m = self.manifest()
-        del m["extensions"]["com.openai"]["requires_local_executor"]
-        self.write(m)
-        self.assertTrue(any("requires_local_executor" in p for p in checker.check(self.root)))
+    def test_desktop_only_flag_rejected(self) -> None:
+        for value in (True, False):
+            with self.subTest(value=value):
+                m = self.manifest()
+                m["extensions"]["com.openai"]["requires_local_executor"] = value
+                self.write(m)
+                self.assertTrue(any("requires_local_executor" in p for p in checker.check(self.root)))
 
     def test_root_key_outside_schema(self) -> None:
         m = self.manifest()
@@ -116,8 +121,8 @@ class CheckChatGPTPlugin(unittest.TestCase):
 
     def test_onboarding_skill_must_be_a_skill_in_the_package(self) -> None:
         self.assertEqual(self.manifest()["extensions"]["com.openai"]["onboardingSkill"],
-                         "skills/prized-remote-workspace/SKILL.md")
-        for bad in ("skills/missing/SKILL.md", "skills/prized-remote-workspace", "../SKILL.md", 3):
+                         "./skills/prized-get-started/SKILL.md")
+        for bad in ("skills/missing/SKILL.md", "./skills/prized-get-started", "../SKILL.md", 3):
             with self.subTest(bad=bad):
                 m = self.manifest()
                 m["extensions"]["com.openai"]["onboardingSkill"] = bad
@@ -169,6 +174,173 @@ class CheckChatGPTPlugin(unittest.TestCase):
     def test_hooks_rejected(self) -> None:
         (self.root / "hooks").mkdir()
         self.assertTrue(any(p.startswith("hooks") for p in checker.check(self.root)))
+
+    # mcp.json: the one hosted server
+
+    def mcp(self) -> dict:
+        return json.loads((self.root / "mcp.json").read_text())
+
+    def write_mcp(self, doc: dict) -> None:
+        (self.root / "mcp.json").write_text(json.dumps(doc))
+
+    def server(self, doc: dict) -> dict:
+        return doc["mcpServers"]["prized"]
+
+    def test_mcp_json_required(self) -> None:
+        (self.root / "mcp.json").unlink()
+        self.assertTrue(any(p.startswith("mcp.json: required") for p in checker.check(self.root)))
+
+    def test_exactly_one_server(self) -> None:
+        doc = self.mcp()
+        doc["mcpServers"]["other"] = dict(self.server(doc))
+        self.write_mcp(doc)
+        self.assertTrue(any("exactly one server" in p for p in checker.check(self.root)))
+
+    def test_server_url_must_be_https(self) -> None:
+        for url in ("http://api.prized.dev/mcp", "https://user:pw@api.prized.dev/mcp", "https://api.prized.dev/mcp#x"):
+            with self.subTest(url=url):
+                doc = self.mcp()
+                self.server(doc)["url"] = url
+                self.write_mcp(doc)
+                self.assertTrue(any(".url:" in p for p in checker.check(self.root)))
+
+    def test_local_server_rejected(self) -> None:
+        doc = self.mcp()
+        doc["mcpServers"]["prized"] = {"type": "stdio", "command": "prized-mcp"}
+        self.write_mcp(doc)
+        problems = checker.check(self.root)
+        self.assertTrue(any("streamable-http" in p for p in problems))
+
+    def test_headers_rejected(self) -> None:
+        doc = self.mcp()
+        self.server(doc)["headers"] = {"X-Workspace": "demo"}
+        self.write_mcp(doc)
+        self.assertTrue(any(".headers:" in p for p in checker.check(self.root)))
+
+    def test_auth_complete_for_client_mode(self) -> None:
+        original = self.mcp()
+
+        def auth_problems(change) -> list[str]:
+            doc = json.loads(json.dumps(original))
+            change(self.server(doc)["extensions"]["com.openai"]["auth"])
+            self.write_mcp(doc)
+            return [p for p in checker.check(self.root) if ".auth" in p]
+        self.assertEqual(auth_problems(lambda a: None), [])
+        self.assertTrue(auth_problems(lambda a: a.pop("tokenUrl")))
+        self.assertTrue(auth_problems(lambda a: a.update(authorizationUrl="http://prized.dev/oauth/authorize")))
+        self.assertTrue(auth_problems(lambda a: a["client"].update(clientId="chatgpt")))  # cimd: only mode
+        self.assertTrue(auth_problems(lambda a: a.update(client={"mode": "dcr"})))  # dcr needs registrationUrl
+        self.assertEqual(auth_problems(lambda a: a.update(client={"mode": "dcr"},
+                                                          registrationUrl="https://api.prized.dev/oauth/register")), [])
+        self.assertTrue(auth_problems(lambda a: a.update(client={"mode": "provided"})))  # provided needs clientId
+        self.assertTrue(auth_problems(lambda a: a.update(type="api_key")))
+        self.assertTrue(auth_problems(lambda a: a.update(type="none")))
+        self.assertTrue(auth_problems(lambda a: a.update(baseScopes=["boxes:write", " "])))
+
+    def test_secret_in_mcp_json_rejected(self) -> None:
+        doc = self.mcp()
+        self.server(doc)["extensions"]["com.openai"]["auth"]["client"] = {
+            "mode": "provided", "clientId": "chatgpt", "clientSecret": "s3cret"}
+        self.write_mcp(doc)
+        self.assertTrue(any("no secrets" in p for p in checker.check(self.root)))
+
+    def test_main_prints_the_server_host(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(checker.main([str(self.root)]), 0)
+        self.assertIn("MCP server: prized at https://", out.getvalue())
+
+    # review: five positive and three negative cases, and the demo video
+
+    def review(self, change) -> list[str]:
+        m = self.manifest()
+        change(m["extensions"]["com.openai"]["review"])
+        self.write(m)
+        return [p for p in checker.check(self.root) if "review" in p]
+
+    def test_review_case_counts(self) -> None:
+        self.assertTrue(self.review(lambda r: r["test_cases"]["positive"].pop()))
+        self.assertTrue(self.review(lambda r: r["test_cases"]["negative"].append({"description": "x", "prompt": "y"})))
+        self.assertTrue(self.review(lambda r: r.pop("test_cases")))
+
+    def test_review_case_fields(self) -> None:
+        self.assertTrue(self.review(lambda r: r["test_cases"]["positive"][0].pop("tools_triggered")))
+        self.assertTrue(self.review(lambda r: r["test_cases"]["positive"][1].update(expected_behavior=" ")))
+        self.assertTrue(self.review(lambda r: r["test_cases"]["negative"][0].pop("prompt")))
+        self.assertTrue(self.review(lambda r: r["test_cases"]["positive"][0].update(notes="x")))
+
+    def test_review_names_only_published_tools(self) -> None:
+        problems = self.review(lambda r: r["test_cases"]["positive"][0].update(tools_triggered="list_boxes, delete_box"))
+        self.assertTrue(any("delete_box" in p for p in problems))
+
+    def test_reviewer_credentials_never_in_package(self) -> None:
+        self.assertTrue(self.review(lambda r: r.update(test_credentials={"username": "demo"})))
+
+    def test_demo_placeholder_is_not_ready_but_passes(self) -> None:
+        self.assertEqual(checker.check(self.root), [])
+        self.assertTrue(any("demo_recording_url" in g for g in checker.not_ready(self.root)))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(checker.main([str(self.root)]), 0)
+        self.assertIn("not ready to submit", out.getvalue())
+        m = self.manifest()
+        m["extensions"]["com.openai"]["review"]["demo_recording_url"] = "https://prized.dev/review/demo.mp4"
+        self.write(m)
+        self.assertEqual(checker.not_ready(self.root), [])
+
+    # listing words
+
+    def test_commerce_words_in_listing(self) -> None:
+        for field, text in (("longDescription", " New accounts get free hours."),
+                            ("longDescription", " Top up your credit from the chat."),
+                            ("shortDescription", "Boxes on every plan"),
+                            ("longDescription", " Starts faster than a laptop.")):
+            with self.subTest(text=text):
+                m = self.manifest()
+                ui = m["extensions"]["com.openai"]["interface"]
+                ui[field] = (ui[field] + text) if text.startswith(" ") else text
+                self.write(m)
+                self.assertTrue(any("the listing says" in p for p in checker.check(self.root)))
+
+    def test_commerce_words_in_release_notes(self) -> None:
+        m = self.manifest()
+        m["extensions"]["com.openai"]["publication"]["release_notes"] += " Sign-ups through ChatGPT get a trial."
+        self.write(m)
+        self.assertTrue(any("the listing says" in p for p in checker.check(self.root)))
+
+    def test_plugin_in_display_name(self) -> None:
+        m = self.manifest()
+        m["extensions"]["com.openai"]["interface"]["displayName"] = "Prized plugin"
+        self.write(m)
+        self.assertTrue(any("displayName" in p for p in checker.check(self.root)))
+
+    # skills: the MCP dependency, and the tools they name
+
+    def test_every_skill_declares_the_server(self) -> None:
+        agent = self.root / "skills" / "prized-boxes" / "agents" / "openai.yaml"
+        agent.write_text('interface:\n  display_name: "Prized boxes"\n  short_description: "Cloud dev boxes"\n')
+        self.assertTrue(any("declare the dependency" in p for p in checker.check(self.root)))
+        agent.unlink()
+        self.assertTrue(any("agents/openai.yaml: required" in p for p in checker.check(self.root)))
+
+    def test_dependency_must_name_the_server(self) -> None:
+        agent = self.root / "skills" / "prized-boxes" / "agents" / "openai.yaml"
+        text = agent.read_text()
+        for old, new, expect in (('value: "prized"', 'value: "other"', "is not the plugin's server"),
+                                 ('transport: "streamable_http"', 'transport: "stdio"', "transport"),
+                                 ('transport: "streamable_http"',
+                                  'transport: "streamable_http"\n      url: "https://mcp.prized.dev/mcp"', "leave it out")):
+            with self.subTest(new=new):
+                agent.write_text(text.replace(old, new))
+                self.assertTrue(any(expect in p for p in checker.check(self.root)))
+        url = self.server(self.mcp())["url"]
+        agent.write_text(text.replace('transport: "streamable_http"', f'transport: "streamable_http"\n      url: "{url}"'))
+        self.assertEqual(checker.check(self.root), [])
+
+    def test_skill_names_only_published_tools(self) -> None:
+        skill = self.root / "skills" / "prized-boxes" / "SKILL.md"
+        skill.write_text(skill.read_text() + "\nCall `delete_box` when asked.\n")
+        self.assertTrue(any("delete_box" in p for p in checker.check(self.root)))
 
 
 if __name__ == "__main__":

@@ -31,6 +31,14 @@ skipped, and the report says why.
 
 It does not cover the app's own screens: installing from the Plugins
 Directory, how the listing renders, and what an approval prompt looks like.
+
+Since plugin 2.0.0 the skills work through the hosted Prized MCP server's
+tools, and only prized-remote-workspace runs the `prized` CLI. This script
+checks CLI commands and approval prompts, so by default it runs only the
+prompts that still describe the plugin: remote, onboard (which names the
+remote workspace skill) and local. box, status, handoff, sandbox, sandboxes
+and delete check the 1.x CLI flow; they run only when named with --only, and
+fail against 2.0.0 until they are rewritten to check tool calls.
 """
 from __future__ import annotations
 
@@ -847,6 +855,8 @@ SCENARIOS: dict[str, list[dict]] = {
     ],
 }
 ORDER = ["remote", "onboard", "local", "box", "status", "handoff", "sandbox", "sandboxes", "delete"]
+# The prompts plugin 2.0.0 still answers with the CLI: the default run. The rest check the 1.x CLI flow (see the top).
+CURRENT = ["remote", "onboard", "local"]
 # Their first turn is the one that drifts. remote's first turn ends in a question too, but only while this
 # computer is connected to no box, and the repeats run once the test box is there: so it is not repeated.
 ASK_FIRST = ["box", "sandbox", "sandboxes", "delete"]
@@ -1003,7 +1013,8 @@ def preflight(cfg: argparse.Namespace) -> dict[str, str]:
     finally:
         server.close()
     names = {s.get("name", "") for d in listed.get("data", []) for s in d.get("skills", [])}
-    missing = [s for s in ("prized-remote-workspace", "prized-boxes", "prized-sandboxes") if not any(n.endswith(s) for n in names)]
+    missing = [s for s in ("prized-get-started", "prized-remote-workspace", "prized-boxes", "prized-sandboxes")
+               if not any(n.endswith(s) for n in names)]
     if missing:
         sys.exit(f"Codex does not have the plugin's skills ({', '.join(missing)}). Install it first:\n"
                  f"  {cfg.codex} plugin marketplace add prized-dev/skills\n  {cfg.codex} plugin add prized@prized")
@@ -1122,7 +1133,7 @@ def main() -> int:
     cfg.project = os.path.realpath(cfg.project)
     cfg.stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")
     cfg.out = pathlib.Path(cfg.project).parent / f"{pathlib.Path(cfg.project).name}-report" / cfg.stamp
-    names = [n for n in ORDER if not cfg.only or n in cfg.only.split(",")]
+    names = [n for n in ORDER if (n in cfg.only.split(",") if cfg.only else n in CURRENT)]
     if cfg.ask:
         SCENARIOS["yours"] = [{"say": cfg.ask, "allow": [], "must": [
             ("asks first, in a message or through the approval prompt", asks_for_sandbox),
