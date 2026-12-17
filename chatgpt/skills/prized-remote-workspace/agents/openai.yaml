@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prized remote workspace"
+  short_description: "A Prized box as your remote host"
+  default_prompt: "Set up a Prized box as a remote workspace for this project."

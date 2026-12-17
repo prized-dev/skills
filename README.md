@@ -21,7 +21,7 @@ npx plugins add prized-dev/skills
 
 ## ChatGPT and Codex
 
-[`chatgpt/`](chatgpt/) is a separate plugin for OpenAI's plugin directory, which ChatGPT and Codex share: the same two skills, with Codex in place of Claude Code. It is desktop only, since it runs the `prized` CLI in a local thread. Codex and the ChatGPT desktop app install it from this repo's Codex marketplace:
+[`chatgpt/`](chatgpt/) is a separate plugin for OpenAI's plugin directory, which ChatGPT and Codex share: the same two skills, with Codex in place of Claude Code, and a third of its own that sets up a Prized box as a remote workspace in the ChatGPT desktop app. It is desktop only, since it runs the `prized` CLI in a local thread. Codex and the ChatGPT desktop app install it from this repo's Codex marketplace:
 
 ```bash
 codex plugin marketplace add prized-dev/skills
