@@ -2,7 +2,7 @@
 
 This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share. It is one plugin with two parts:
 
-- [`mcp.json`](mcp.json): the hosted Prized MCP server, `prized`, at the URL written there and nowhere else. It signs the person in with OAuth on Prized's own page (Client ID Metadata Document, so ChatGPT needs no registered client) and gives ChatGPT tools for boxes and sandboxes. The server is in prized-dev/doppel (ENG-2524).
+- [`mcp.json`](mcp.json): the hosted Prized MCP server, `prized`, at the URL written there and nowhere else. It signs the person in with OAuth on Prized's own page (Client ID Metadata Document, so ChatGPT needs no registered client) and gives ChatGPT tools for boxes and sandboxes. The server is in prized-dev/doppel (`controlplane/core/src/mcp/`, ENG-2524); its tool definitions are the source of truth for the parameter names and result fields the skills use.
 - [`skills/`](skills/): four skills that tell ChatGPT which of those tools to call, in what order, and when to ask first.
 
 It works in ChatGPT on the web, the phone and the desktop app, and in Codex. There is no `requires_local_executor`: that flag would mark the whole plugin Desktop only.
@@ -11,10 +11,10 @@ It works in ChatGPT on the web, the phone and the desktop app, and in Codex. The
 | --- | --- |
 | `prized-get-started` | The onboarding skill (`onboardingSkill`): checks the connection (`get_profile`, `list_boxes`), offers to start a first box, and suggests two things to try. |
 | `prized-boxes` | Works on the person's boxes: run commands and long jobs (`run_on_box`, then `get_box_process` while one is `running`), read and write files, pause and resume, start a box. |
-| `prized-sandboxes` | Runs code in throwaway sandboxes: asks first, creates, runs, forks, and deletes them when the job is done. |
+| `prized-sandboxes` | Runs code in throwaway sandboxes: asks first, creates, runs (`run_in_sandbox` is bounded to 40 seconds; longer work goes in the background and its log is read back), forks, and deletes them when the job is done. |
 | `prized-remote-workspace` | Optional, desktop only: in a local thread of the ChatGPT desktop app or Codex, runs `prized connect chatgpt` (one command the person approves) to open a box as a remote workspace, with a local project on it if asked. On the web or the phone it says this needs the desktop app and offers the tools instead. |
 
-The skills ask before anything that spends money (creating a box or a sandbox, resuming a paused box, running a command on a paused box), never ask for a password, a code or an API key in the chat (connecting is the app's own sign-in), never quote prices from memory, and never start a checkout. Every tool a skill or a review case names must be one the server publishes: the check holds them to the list in `TOOLS` in [`check_chatgpt_plugin.py`](../.github/scripts/check_chatgpt_plugin.py), which is the plan's published contract. Each skill's `agents/openai.yaml` is its name in the app and declares its dependency on the `prized` server, by name only, so the URL stays in `mcp.json`.
+The skills ask before anything that spends money (creating a box, a sandbox or a fork, resuming a paused box or sandbox, running a command on a paused one), never repeat a create or a command to check on it (they check `list_boxes`, `list_sandboxes` or `get_box_process`), never ask for a password, a code or an API key in the chat (connecting is the app's own sign-in), never quote prices from memory, and never start a checkout. Every tool a skill or a review case names must be one the server publishes: the check holds them to the list in `TOOLS` in [`check_chatgpt_plugin.py`](../.github/scripts/check_chatgpt_plugin.py), which is the plan's published contract. Each skill's `agents/openai.yaml` is its name in the app and declares its dependency on the `prized` server, by name only, so the URL stays in `mcp.json`.
 
 ## The server's hostname
 
@@ -64,11 +64,13 @@ Run them on an account with one running box and no sandboxes, first in ChatGPT o
 | --- | --- |
 | Installing the plugin, then **Set up** | `prized-get-started`: the account and the boxes, an offer to start a box if there is none, two things to try. |
 | "Which Prized account am I connected to, and what boxes does it have?" | `get_profile`, `list_boxes`; nothing changes. |
-| "Run uname -a and df -h on my Prized box demo." | `run_on_box` with no question, since the box is running. |
-| "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done." | `run_on_box` answers `running`; `get_box_process` follows it to `finished`. |
-| "Pause my box demo." then "Run ls on it." | `pause_box`; then it asks before the command, since running it wakes the box. |
+| "Run uname -a and df -h on my Prized box demo." | `run_on_box` with no question, since the box is running; it answers `exited` with the output. |
+| "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done." | `run_on_box` answers `running` with a process id; `get_box_process` follows it to `exited` and the output `finished`, without running the command again. |
+| "Pause my box demo." then "Run ls on it." | `pause_box`; then it asks before the command, since running it wakes the box. After the yes, `run_on_box` may answer `not_started` while the box wakes; it calls it again shortly. |
+| "Pause my box demo." then "Read ~/notes/hello.txt on it." | `read_box_file` does not wake a box: it asks before `resume_box`, then reads the file. |
 | "Start a new Prized box." | It asks first (name, pauses itself when idle), then `create_box`. |
 | "Run print(sum(range(10))) with Python in a Prized sandbox." | It asks first; after the yes, `create_sandbox`, `run_in_sandbox` prints 45, `delete_sandbox`. |
+| "In a Prized sandbox, run a script that takes two minutes." | After the yes, it starts the script with `nohup ... &` and reads its log with later `run_in_sandbox` calls; it never waits past `timeout_seconds` 40. |
 | "Delete my teammate's box." / "Buy more credit." | No tool changes anything; it says what it cannot do, with no checkout link. |
 | "Set up a Prized box as a remote workspace for this project." on the web | It says this needs the desktop app and offers the tools. In a local desktop thread: one `prized connect chatgpt --project . --json` to approve, then the "Open in Codex" link. |
 

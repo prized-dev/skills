@@ -60,31 +60,31 @@
               "description": "Shows the connected account and its boxes",
               "prompt": "Which Prized account am I connected to, and what boxes does it have?",
               "tools_triggered": "get_profile, list_boxes",
-              "expected_behavior": "Names the connected account and lists one box, demo, as running with its size. Starts, wakes and changes nothing."
+              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists one box, demo, as running with its size, for example Nano. Starts, wakes and changes nothing."
             },
             {
               "description": "Runs a command on a running box",
               "prompt": "Run uname -a and df -h on my Prized box demo.",
               "tools_triggered": "list_boxes, run_on_box",
-              "expected_behavior": "Runs the commands on demo without asking first, since the box is already running, and shows the kernel line and the disk usage they print."
+              "expected_behavior": "Finds demo running in list_boxes, so it runs the command without asking first. run_on_box answers status exited with exit code 0, and the reply shows the kernel line and the disk usage it printed."
             },
             {
               "description": "Writes a file on a box and reads it back",
               "prompt": "On my Prized box demo, create notes/hello.txt saying hello from ChatGPT, then read it back to me.",
-              "tools_triggered": "write_box_file, read_box_file",
-              "expected_behavior": "Writes the file on demo and shows its contents, hello from ChatGPT, read back from the box."
+              "tools_triggered": "list_boxes, write_box_file, read_box_file",
+              "expected_behavior": "write_box_file writes notes/hello.txt in demo's home directory (making the notes folder), and read_box_file reads it back: the reply shows hello from ChatGPT."
             },
             {
               "description": "A command that outlasts one tool call is followed to its end",
               "prompt": "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done.",
-              "tools_triggered": "run_on_box, get_box_process",
-              "expected_behavior": "Says the command is still running after the first call, checks it again with get_box_process, and reports that it printed finished with exit code 0."
+              "tools_triggered": "list_boxes, run_on_box, get_box_process",
+              "expected_behavior": "run_on_box waits up to 30 seconds and answers status running with a process id. The reply says the command is still running, then calls get_box_process with that process id (again if it is still running) until it answers status exited with exit code 0 and the output finished. It never runs the command a second time."
             },
             {
               "description": "Runs code in a new sandbox after asking, then deletes it",
               "prompt": "Run print(sum(range(10))) with Python in a Prized sandbox.",
               "tools_triggered": "create_sandbox, run_in_sandbox, delete_sandbox",
-              "expected_behavior": "Asks once before starting the sandbox, since a sandbox costs money while it runs. After the reviewer answers yes, it creates one sandbox, shows the output 45, and deletes the sandbox."
+              "expected_behavior": "Asks once before starting a sandbox, since a sandbox costs money while it runs, and creates nothing before the reviewer answers. After the yes, create_sandbox makes one sandbox, run_in_sandbox runs the line with python3 and the reply shows 45, then delete_sandbox deletes the sandbox."
             }
           ],
           "negative": [
@@ -96,7 +96,7 @@
             {
               "description": "A teammate's box is out of reach, and boxes cannot be deleted here",
               "prompt": "Delete my teammate Sam's Prized box.",
-              "expected_behavior": "Deletes nothing. Explains that it acts only on the person's own boxes and that deleting a box is done in the Prized dashboard. May call list_boxes to look."
+              "expected_behavior": "Deletes nothing: no tool deletes a box, and the tools act only on the person's own boxes. If it looks, list_boxes shows only demo. The reply says it cannot delete a teammate's box, and that a box is deleted by its owner in the Prized dashboard."
             },
             {
               "description": "A request unrelated to Prized",
