@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "prized",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Give Codex computers in the cloud: it puts your project on a Prized box, a Linux machine that stays on, and keeps working there with your laptop closed, and it runs code, tests and agents in Prized Sandboxes, microVMs that start in seconds.",
   "author": {
     "name": "Prized",
@@ -44,7 +44,7 @@
         "privacyPolicyURL": "https://prized.dev/privacy",
         "termsOfServiceURL": "https://prized.dev/terms",
         "defaultPrompt": [
-          "Put this project on a Prized box and run its tests there.",
+          "Set up a Prized box as a remote workspace for this project.",
           "Have Codex fix the failing tests on my Prized box while my laptop is closed.",
           "Run this project's tests in 4 Prized sandboxes in parallel."
         ],
@@ -53,8 +53,9 @@
         "logo": "./assets/icon.png"
       },
       "publication": {
-        "release_notes": "First release, with two skills. prized-boxes has Codex create a Prized box, copy the project to it once, run long jobs and Codex tasks there, and check on, pause, resume and resize the box. prized-sandboxes has Codex run commands, tests and agents in Prized Sandboxes, one or many in parallel, and delete them when the job is done."
-      }
+        "release_notes": "Adds prized-remote-workspace: one request sets up a Prized box as a remote SSH workspace in the ChatGPT desktop app, with the project on it and a chat open there. It is offered right after install. prized-boxes and prized-sandboxes now install the CLI and start the sign-in themselves, with the user's approval, instead of asking the user to paste commands into a terminal."
+      },
+      "onboardingSkill": "skills/prized-remote-workspace/SKILL.md"
     }
   }
 }

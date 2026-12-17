@@ -55,8 +55,17 @@ FORBIDDEN_FILES = (".app.json", ".mcp.json", "mcp.json", "hooks", ".claude-plugi
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg")
 # Text and images only: no scripts or programs in the package.
 ACCEPTED = (".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp")
-# A download piped into a shell: the user runs the CLI's installer themselves.
-PIPE_TO_SHELL = re.compile(r"\b(curl|wget|irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b[^\n`]*\|\s*(sh|bash|zsh|iex|Invoke-Expression)\b", re.I)
+# A download piped into a shell. The one a skill may run, on the user's approval, is Prized's own
+# installer, written exactly as OWN_INSTALLERS has it; any other is refused.
+PIPE_TO_SHELL = re.compile(r"\b(curl|wget|irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b[^\n`]*\|\s*(?:sudo\s+)?(?:\w+=\S+\s+)*(sh|bash|zsh|iex|Invoke-Expression)\b", re.I)
+OWN_INSTALLERS = ("curl -fsSL https://prized.dev/install.sh | sh", "irm https://prized.dev/install.ps1 | iex")
+
+
+def foreign_pipe_to_shell(text: str) -> bool:
+    """True if text pipes a download into a shell other than Prized's own installer line."""
+    for line in OWN_INSTALLERS:
+        text = text.replace(line, "")
+    return bool(PIPE_TO_SHELL.search(text))
 # Reading a key from the user's environment: the CLI keeps the key; the skill never reads it.
 ENV_KEY = re.compile(r"PRIZED_API_KEY|\$\{?[A-Z0-9_]*(API_KEY|TOKEN|SECRET)\b")
 
@@ -251,8 +260,9 @@ def check_skills(root: Path, plugin_name: str, problems: list[str]) -> list[str]
             problems.append(f"skills/{entry.name}/SKILL.md: mentions Claude; this edition names Codex")
         if PRICE.search(text) or PROMO.search(text):
             problems.append(f"skills/{entry.name}/SKILL.md: quotes a price or an offer; link https://prized.dev/pricing instead")
-        if PIPE_TO_SHELL.search(text):
-            problems.append(f"skills/{entry.name}/SKILL.md: pipes a download into a shell; give the user the install line to run instead")
+        if foreign_pipe_to_shell(text):
+            problems.append(f"skills/{entry.name}/SKILL.md: pipes a download into a shell; only Prized's own installer line is allowed "
+                            f"({' or '.join(OWN_INSTALLERS)})")
         check_skill_agent(entry, problems)
         names.append(name)
     for stray in skills_dir.iterdir():
@@ -326,6 +336,13 @@ def check(root: Path) -> list[str]:
     for key in ("apps", "hooks", "mcpServers", "skills"):
         if key in ext:
             problems.append(f"extensions.com.openai.{key}: not allowed in a skills-only directory submission")
+    onboarding = ext.get("onboardingSkill")
+    if onboarding is not None:
+        # Codex reads it as a path to a SKILL.md below the plugin root (core-plugins/src/manifest.rs).
+        if (not isinstance(onboarding, str) or ".." in onboarding.split("/") or not onboarding.endswith("/SKILL.md")
+                or not (root / onboarding.removeprefix("./")).is_file()):
+            problems.append("extensions.com.openai.onboardingSkill: must be the path of a skill's SKILL.md in this plugin, "
+                            "such as skills/<name>/SKILL.md")
     if ext.get("requires_local_executor") is not True:
         problems.append("extensions.com.openai.requires_local_executor: must be true; the skill runs the prized CLI on the user's computer")
     review = ext.get("review") or {}

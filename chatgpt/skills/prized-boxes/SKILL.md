@@ -1,11 +1,13 @@
 ---
 name: prized-boxes
-description: Put the user's project on a Prized box, a cloud Linux dev machine where Codex and long jobs keep running with the laptop closed, using the prized CLI in a local shell. Use when the user wants a coding agent to keep working overnight or after they close the laptop, wants a cloud dev box or a remote machine for their agents, asks to move this project or this conversation to the cloud, wants a long build, test run or eval to run somewhere else, or asks to check on, pause, resume, resize or price a Prized box.
+description: Run long jobs, test runs and Codex tasks on a Prized box, a cloud Linux dev machine that keeps going with the laptop closed, using the prized CLI in a local shell, and check on, pause, resume, resize or price a box. Use when the user wants a coding agent to keep working overnight or after they close the laptop, wants a long build, test run or eval to run somewhere else, wants a cloud dev box or a remote machine for their agents from Codex in a terminal, or asks to check on, pause, resume, resize or price a Prized box. In the ChatGPT desktop app, putting, opening or moving this project on a box so the user works on it there is the prized-remote-workspace skill's.
 ---
 
 # Prized boxes
 
 A box is a cloud Linux machine of the user's own from Prized (https://prized.dev): sudo, its own disk, no maximum run time. Codex runs on it in a tmux session that keeps going when the laptop sleeps, and the user looks in from a terminal, a browser or the ChatGPT app. A box bills by the hour while awake and only for its disk while paused. The docs are the source of truth: https://prized.dev/llms.txt lists every page, and adding `.md` to a docs URL gives its Markdown.
+
+In the ChatGPT desktop app, when the user wants this project on a box to work on it there (put it, open it, move it, with or without a box named), use the prized-remote-workspace skill instead: its one command copies the project, signs Codex in on the box and opens the project in this app. This skill is for running jobs and Codex tasks on a box from this chat, and for looking after boxes.
 
 This skill runs the `prized` CLI in a shell on the user's own computer. If you have no such shell in this conversation, run nothing and do not claim you did: say the steps need a local thread (the ChatGPT desktop app or Codex), and give the user the commands below to run themselves.
 
@@ -16,13 +18,13 @@ The user's explicit instructions come before the defaults here. These hold eithe
 - Ask the user before you create, resize, wake or delete a box, copy the project, or copy any credential: the first three cost money, and a deleted box may not come back. A request that names the box to delete is not that yes (section 9). Pass only the flags they said yes to.
 - When you need an answer, ask and end your turn there. Don't start the task on this computer while you wait, unless they asked you to. A prompt to approve a command is not that answer: it shows the command, not what it will do to their box, so where a step says to ask first, ask in a message and run the command only after their reply.
 - Copy, never move or delete their files. The project goes to the box once, one way (`--copy-once`). Start a sync only if they ask for one.
-- Never ask the user for a password, an API key or a sign-in code, and never make an account for them. Never run `prized login` yourself, and never switch the account this computer uses.
+- Never ask the user for a password, an API key or a sign-in code. Signing in happens in the user's browser, which `prized login` opens: run it only when this computer is not signed in (section 2), and never to switch the account this computer uses.
 - Never print, log or commit a key, never put one on a command line, and never read `~/.config/prized`.
 - Act only on the box the user named. Never pause, resize or delete a box they did not ask about.
 - Quote prices only from https://prized.dev/pricing.md, read at the time, never from memory. Quote rates, not plans: for plans, link https://prized.dev/pricing. Never start a checkout, pass along a billing or checkout link, or pay for them: if a command is refused for money, say what the refusal says is needed.
 - Add `--json` to `prized` commands: each prints one JSON object with an `ok` field, and failures carry `error.code` and a `hint` to relay (codes: https://prized.dev/docs/cli.md#for-agents-and-scripts).
 - Every `prized` command needs the network, and setup writes outside this folder. If your sandbox blocks a command, ask the user to approve running it outside the sandbox; do not read a network error as a sign-in problem. `prized box new --wait` and `prized setup` can take several minutes: give them a 10 minute timeout.
-- When a step is the user's to do, give the reason itself in plain words (`prized login` confirms in their browser, so it has to be them).
+- When a step is the user's to do, give the reason itself in plain words (the sign-in is confirmed in their browser, so that click has to be theirs).
 
 ## The key, and where it goes
 
@@ -30,16 +32,15 @@ The CLI signs in with a Prized API key. `prized login` (the user, in a browser) 
 
 ## 1. Install the CLI
 
-If `prized version` fails, ask the user to install the CLI themselves. Read https://prized.dev/docs/quickstart.md#2-install-the-cli and give them the exact install line for their system, ready to paste into their own terminal. Don't run the installer yourself: it downloads a program and runs it on their computer, so starting it is theirs to do. The installer adds the CLI to PATH for new terminals, not for this shell: if `prized` is still not found, write it as the full path the installer printed (usually `~/.local/bin/prized`) in every command after. If a command or flag below is unknown, ask, then run `prized update`.
+If `prized version` fails (try `~/.local/bin/prized` and `/usr/local/bin/prized` too), install the CLI: say in one sentence that this downloads Prized's own installer from prized.dev and puts `prized` in `~/.local/bin`, then run `curl -fsSL https://prized.dev/install.sh | sh` (on Windows, `irm https://prized.dev/install.ps1 | iex`). The user approves that command, which is their yes to the download; if they decline, give them the line to run themselves. The installer checks the release's signature and needs no sudo. It adds the CLI to PATH for new terminals, not for this shell: if `prized` is still not found, write it as the full path the installer printed (usually `~/.local/bin/prized`) in every command after. If a command or flag below is unknown, ask, then run `prized update`.
 
 ## 2. Sign in
 
-Run `prized box ls --json`. If it works, this computer is signed in: keep that account. If it fails with `AUTH`, ask whether the user has a Prized account.
-
-- They do: ask them to run `prized login` in their own terminal (it opens the dashboard in their browser to make a key for this computer) and to tell you when it has finished.
-- They don't: they sign up at https://prized.dev/sign-in, then run `prized login` in their own terminal.
+Run `prized box ls --json`. If it works, this computer is signed in: keep that account. If it fails with `AUTH`, tell the user their browser is about to open for the Prized sign-in (a new user makes an account there with Google or GitHub), then run `prized login` with a 15 minute timeout and no `--json`. It opens the page, waits for them to confirm there, and saves the key itself. If the browser does not open, it prints the link: give it to them.
 
 Then run `prized box ls --json` again. If it fails with any other code, tell the user what it says.
+
+If what the user wants is a box in this app as a remote workspace, use the prized-remote-workspace skill instead: its one command signs in, starts the first box and adds it to the app.
 
 ## 3. A box
 
@@ -60,7 +61,7 @@ Add `--no-advisor` to every `prized setup` and `prized env` command: otherwise s
 
 Setup never overwrites a folder on the box that holds files. If `~/code/<folder>` is already there, the `project` step comes back `skipped` and the box keeps the copy it had: stop and say so, compare the two (`git log` and `git status` here and on the box), and ask how to bring the box up to date before you run anything on the older copy. Changes get there with git (commit and push here, pull there), or with `prized cp` for a patch or a few files. Nothing comes back by itself either: work done on the box stays in `~/code/<folder>` there until the user pushes it from the box or copies it down. To have the two folders follow each other instead, the user starts a sync (https://prized.dev/docs/sync.md).
 
-Already deep in a conversation they want to keep? No `prized` command moves a Codex conversation to the box. In the ChatGPT desktop app on a Mac, the user opens Settings > Connections, clicks Add under SSH connections from this Mac, and ticks the box; from then on they can start chats on the box (projects are in `~/code`), and the app's Hand off moves a chat and its git state there and back. If setup skipped Codex's sign-in, `prized setup --agent chatgpt` signs Codex in there, on the user's yes. Those chats are driven from the Mac and stop when it sleeps: for work that goes on with the laptop closed, use section 5. Guide: https://prized.dev/docs/codex.md
+Already deep in a conversation they want to keep? `prized connect chatgpt <box> --project . --json` adds the box to the ChatGPT desktop app as a remote workspace with this project on it (the prized-remote-workspace skill has the steps); from then on they can start chats on the box. No command moves this conversation there: offer a short brief they can paste into a new chat on the box. Those chats are driven from this computer: for work that goes on with the laptop closed, use section 5. Guide: https://prized.dev/docs/codex.md
 
 ## 5. Run Codex or a long job there
 
