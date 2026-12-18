@@ -15,8 +15,7 @@
             },
             "baseScopes": [
               "boxes:write",
-              "sandboxes:write",
-              "workspace:read"
+              "sandboxes:write"
             ]
           }
         }
