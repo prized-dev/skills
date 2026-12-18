@@ -69,7 +69,9 @@ TOOLS = frozenset({
     "share_box_port", "unshare_box_port", "list_environments", "upgrade_box_environment",
     # Reading the workspace and its secrets' names (doppel #3041).
     "get_workspace", "list_members", "list_workspace_activity", "get_workspace_policies", "list_secrets",
-    # The CLI's sign-in, approved from the connection (doppel #3034; behind a flag).
+    # Attaching an existing secret to the person's own box (doppel #3048; an opt-in permission).
+    "attach_secret_to_box", "detach_secret_from_box",
+    # The CLI's sign-in, approved from the connection (doppel #3034, #3049; behind a flag).
     "approve_cli_sign_in",
 })
 # A backticked name in a skill that reads as one of those tools.

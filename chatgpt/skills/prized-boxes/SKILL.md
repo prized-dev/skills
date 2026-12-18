@@ -39,9 +39,11 @@ The person's explicit instructions come before these defaults. These hold either
 10. **Share a port.** `share_box_port` (`box`, `port`) makes a link that only signed-in members of the person's workspace can open, such as for a dev server. `list_shared_ports` shows the links, and `unshare_box_port` (`box`, `port`) stops one.
 11. **Environments.** `list_environments` shows the workspace's saved setups for new boxes, and `create_box` takes one by name (`environment`). `upgrade_box_environment` (`box`) moves a box to the latest version of its environment. One marked safe for third parties makes a box restricted for good: say so before you use it.
 
+12. **Secrets on a box.** Only when the person asks for a named secret on a named box: `attach_secret_to_box` (`box`, `name` from `list_secrets`, `env_name`) and `detach_secret_from_box`. Programs on that box can then use the secret, so ask first unless their message asked for exactly this. The app may ask the person to allow this once. Never ask for, type or print a secret's value: values are added in Prized, never here.
+
 ## What the tools do not do
 
-No tool copies a project from the person's computer: in the ChatGPT desktop app or Codex, the prized-remote-workspace skill does that. No tool changes billing, members or secrets, or makes a port public to the whole internet: those are in the Prized dashboard at https://prized.dev/dashboard. If a Prized tool this skill names is not among this chat's tools, it is not available to this connection: say so in one sentence, name the page in Prized where the person can do that step themselves (https://prized.dev/dashboard), and stop there. Never open the dashboard or any browser yourself to do it, and never ask the person to sign in somewhere so that you can.
+No tool copies a project from the person's computer: in the ChatGPT desktop app or Codex, the prized-remote-workspace skill does that. No tool changes billing or members, creates a secret or sets its value, or makes a box's port public to the whole internet: those are in the Prized dashboard at https://prized.dev/dashboard. If a Prized tool this skill names is not among this chat's tools, it is not available to this connection: say so in one sentence, name the page in Prized where the person can do that step themselves (https://prized.dev/dashboard), and stop there. Never open the dashboard or any browser yourself to do it, and never ask the person to sign in somewhere so that you can.
 
 ## When you finish
 
