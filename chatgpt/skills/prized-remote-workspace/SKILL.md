@@ -11,10 +11,11 @@ If this conversation has no shell on the person's computer (ChatGPT on the web o
 
 ## Rules
 
-- The person approves the one command. Say in one sentence what it does before you run it: it signs this computer in to Prized if needed (a Prized page may open in their browser), starts a first box if the account has none, connects the box over SSH and adds it to the app.
+- The person approves the one command. Say in one sentence what it does before you run it: it signs this computer in to Prized if needed, starts a first box if the account has none, connects the box over SSH and adds it to the app. Do not say a browser will open: with `approve_cli_sign_in` among the tools the sign-in normally needs none.
+- A first box's size is chosen by the command from the account's balance (often Small), so do not promise a size. Only when the person named one, add `--size <name>` (Nano, Micro, Small and so on).
 - Copy the project only when they asked for it ("this project", "this repo"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
 - With several boxes and none named, the command stops with `BOX_CHOICE_REQUIRED` and a list: ask which one, or a new one, and end your turn. Waking a paused box bills again: say so.
-- Never ask the person for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key. The only code you handle is the one this command prints (below).
+- Never ask the person for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key. The only codes you handle are the ones this command prints (below).
 - Give the command a 15 minute timeout in your shell tool's own setting: it waits while the person signs in. If your sandbox blocks the network, ask to run it outside the sandbox.
 
 ## Run it
