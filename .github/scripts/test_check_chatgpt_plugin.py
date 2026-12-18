@@ -329,7 +329,7 @@ class CheckChatGPTPlugin(unittest.TestCase):
         for old, new, expect in (('value: "prized"', 'value: "other"', "is not the plugin's server"),
                                  ('transport: "streamable_http"', 'transport: "stdio"', "transport"),
                                  ('transport: "streamable_http"',
-                                  'transport: "streamable_http"\n      url: "https://mcp.prized.dev/mcp"', "leave it out")):
+                                  'transport: "streamable_http"\n      url: "https://other.example/mcp"', "leave it out")):
             with self.subTest(new=new):
                 agent.write_text(text.replace(old, new))
                 self.assertTrue(any(expect in p for p in checker.check(self.root)))

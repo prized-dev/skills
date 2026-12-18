@@ -3,7 +3,7 @@
   "mcpServers": {
     "prized": {
       "type": "streamable-http",
-      "url": "https://api.prized.dev/mcp",
+      "url": "https://mcp.prized.dev/mcp",
       "extensions": {
         "com.openai": {
           "auth": {
