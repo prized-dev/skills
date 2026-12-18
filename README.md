@@ -28,7 +28,7 @@ codex plugin marketplace add prized-dev/skills
 codex plugin add prized@prized
 ```
 
-[`chatgpt/README.md`](chatgpt/README.md) covers testing, building the upload ZIP and submitting it.
+[`chatgpt/README.md`](chatgpt/README.md) covers testing, building the upload ZIP with `.github/scripts/build_chatgpt_plugin.py` (the ZIP it writes is the only file to upload, never a ZIP of the folder) and submitting it.
 
 ## This repository
 

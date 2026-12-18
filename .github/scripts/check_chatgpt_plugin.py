@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the ChatGPT plugin in chatgpt/ against OpenAI's published package rules.
+"""Check the ChatGPT plugin in chatgpt/, and its upload ZIP, against OpenAI's published package rules.
 
 The plugin is one hosted MCP server (chatgpt/mcp.json) plus skills, for
 ChatGPT on the web, the phone and the desktop app, and Codex. OpenAI has no
@@ -14,6 +14,12 @@ first:
   https://developers.openai.com/plugins/plugin-guidelines
   https://agent-plugins.org/schemas/1.0.0/plugin.schema.json
 
+The folder and the ZIP differ in one place. The ChatGPT desktop app and
+Codex load the folder, and read a remote server in mcp.json as type, url and
+headers only: an extensions object makes them drop the server. So the folder
+must not carry one, and the ZIP, which build_chatgpt_plugin.py makes for the
+portal, must carry a complete extensions["com.openai"].auth.
+
 It also enforces rules of our own: the package names Codex, never Claude
 (this edition is for OpenAI's directory); nothing in it quotes a price, and
 the listing says nothing of plans, trials or credit; every tool a skill or a
@@ -23,6 +29,7 @@ scripts and other non-text files, a download piped into a shell, and an API
 key read from the environment.
 
   python3 .github/scripts/check_chatgpt_plugin.py chatgpt
+  python3 .github/scripts/build_chatgpt_plugin.py chatgpt prized-chatgpt.zip
   python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 
 Standard library only. Exit 0 when the package passes, 1 with a list of
@@ -37,9 +44,12 @@ import json
 import re
 import struct
 import sys
+import tempfile
 import unicodedata
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+import build_chatgpt_plugin as build
 
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
@@ -438,9 +448,15 @@ def check_auth(auth: object, where: str, problems: list[str]) -> None:
             problems.append(f"{where}.{key}: a list of scopes, each one word")
 
 
-def check_mcp(root: Path, problems: list[str]) -> tuple[str, str] | None:
-    """mcp.json: exactly one remote server, HTTPS, OAuth complete for its client mode, no headers, no secrets.
-    Returns the server's (name, url), or None when there is no usable one."""
+# What the desktop app's plugin loader reads in a remote server (codex-rs/codex-mcp/src/agent_plugin_config.rs, a
+# serde struct with deny_unknown_fields): any other field and it drops the server.
+APP_SERVER_KEYS = {"type", "url", "headers"}
+
+
+def check_mcp(root: Path, problems: list[str], submission: bool = False) -> tuple[str, str] | None:
+    """mcp.json: exactly one remote server, HTTPS, no headers, no secrets. In the folder (submission False) it
+    carries nothing else, so the desktop app loads it; in the upload ZIP (True) it also carries OAuth settings
+    complete for its client mode. Returns the server's (name, url), or None when there is no usable one."""
     path = root / "mcp.json"
     if not path.is_file() or path.is_symlink():
         problems.append("mcp.json: required at the plugin root; it declares the hosted Prized server")
@@ -478,7 +494,17 @@ def check_mcp(root: Path, problems: list[str]) -> tuple[str, str] | None:
         problems.append(f"{where}.url: must be an absolute HTTPS URL with no credentials or fragment")
     if "headers" in server:
         problems.append(f"{where}.headers: not allowed; public remote MCP submissions take no server headers")
-    for key in sorted(set(server) - {"type", "url", "extensions", "headers"}):
+    if not submission:
+        if "extensions" in server:
+            problems.append(f"{where}.extensions: leave it out of the folder. The ChatGPT desktop app and Codex read a "
+                            "plugin's remote server as type, url and headers only, and drop the whole server over any "
+                            "other field: the plugin installs with no Prized tools and nothing to sign in to. "
+                            "build_chatgpt_plugin.py adds the OAuth settings the portal needs to the upload ZIP")
+        for key in sorted(set(server) - APP_SERVER_KEYS - {"extensions"}):
+            problems.append(f"{where}.{key}: not allowed; the desktop app reads a remote server as type, url and "
+                            "headers only, and drops the server over any other field")
+        return (name, url) if isinstance(url, str) else None
+    for key in sorted(set(server) - APP_SERVER_KEYS - {"extensions"}):
         problems.append(f"{where}.{key}: not allowed for a remote server")
     ext = (server.get("extensions") or {}).get("com.openai") if isinstance(server.get("extensions"), dict) else None
     if not isinstance(ext, dict):
@@ -561,7 +587,8 @@ def not_ready(root: Path) -> list[str]:
     return gaps
 
 
-def check(root: Path) -> list[str]:
+def check(root: Path, submission: bool = False) -> list[str]:
+    """Every problem with the plugin at root: the folder the desktop app loads, or (submission) the unpacked ZIP."""
     problems: list[str] = []
     manifest_path = root / "plugin.json"
     if not manifest_path.is_file():
@@ -583,7 +610,7 @@ def check(root: Path) -> list[str]:
     for name in FORBIDDEN_FILES:
         if (root / name).exists():
             problems.append(f"{name}: not allowed in a directory submission; the hosted server goes in mcp.json")
-    server = check_mcp(root, problems)
+    server = check_mcp(root, problems, submission)
 
     # Agent Plugins 1.0.0 schema.
     if m.get("$schema") != SCHEMA:
@@ -715,28 +742,61 @@ def check(root: Path) -> list[str]:
     return problems
 
 
-def build_zip(root: Path, out: Path) -> int:
-    files = sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink()
-                   and "__pycache__" not in p.parts and p.suffix != ".zip"
-                   and p.name != ".DS_Store" and p.relative_to(root).as_posix() != "README.md")
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in files:
-            z.write(path, path.relative_to(root).as_posix())
-    return len(files)
+def check_zip(zip_path: Path, root: Path) -> list[str]:
+    """The upload ZIP: built from the folder as it is now, plugin.json at its root, no README, and passing
+    the package rules with the OAuth settings in its mcp.json."""
+    name = zip_path.name
+    if not zip_path.is_file():
+        return [f"{zip_path}: no ZIP there; build it with python3 .github/scripts/build_chatgpt_plugin.py "
+                f"{root} {zip_path}"]
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            entries = {i.filename: i for i in z.infolist() if not i.is_dir()}
+            for entry in entries:
+                parts = PurePosixPath(entry).parts
+                if entry.startswith("/") or "\\" in entry or ".." in parts:
+                    return [f"{name}: {entry}: not a plain path inside the package"]
+            contents = {entry: z.read(entry) for entry in entries}
+    except (zipfile.BadZipFile, OSError) as e:
+        return [f"{name}: not a readable ZIP ({e})"]
+    problems: list[str] = []
+    if "plugin.json" not in contents:
+        problems.append(f"{name}: plugin.json must be at the ZIP's root, not in a folder")
+    if "README.md" in contents:
+        problems.append(f"{name}: README.md does not belong in the upload")
+    expected = build.zip_contents(root)
+    stale = sorted(set(expected) ^ set(contents)) + sorted(n for n in set(expected) & set(contents)
+                                                            if expected[n] != contents[n])
+    if stale:
+        shown = ", ".join(stale[:5]) + (f" and {len(stale) - 5} more" if len(stale) > 5 else "")
+        problems.append(f"{name}: differs from what {root} builds now ({shown}); rebuild it with "
+                        f"python3 .github/scripts/build_chatgpt_plugin.py {root} {zip_path}")
+    with tempfile.TemporaryDirectory() as tmp:
+        unpacked = Path(tmp)
+        for entry, data in contents.items():
+            path = unpacked / entry
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        problems += [f"{name}: {p}" for p in check(unpacked, submission=True)]
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root", type=Path, help="the plugin folder, e.g. chatgpt")
-    ap.add_argument("--zip", type=Path, help="also write the upload ZIP here (plugin.json, mcp.json and skills/ at its root, no README)")
+    ap.add_argument("--zip", type=Path, help="also check this upload ZIP, made by build_chatgpt_plugin.py from the folder")
     args = ap.parse_args(argv)
-    problems = check(args.root)
+    where, problems = args.root, check(args.root)
+    if args.zip and not problems:
+        where, problems = args.zip, check_zip(args.zip, args.root)
     if problems:
-        print(f"{args.root}: {len(problems)} problem(s)")
+        print(f"{where}: {len(problems)} problem(s)")
         for p in problems:
             print("  - " + p)
         return 1
-    print(f"{args.root}: passes OpenAI's documented package rules")
+    print(f"{args.root}: passes OpenAI's documented package rules, in the form the desktop app loads")
+    if args.zip:
+        print(f"{args.zip}: passes them with the OAuth settings the portal needs; this is the file to upload")
     name, url = check_mcp(args.root, [])
     host = url.split("/")[2]
     # The hostname is an open decision, and the server's origin can never change once the plugin is published.
@@ -746,9 +806,6 @@ def main(argv: list[str] | None = None) -> int:
         print("not ready to submit:")
         for gap in gaps:
             print("  - " + gap)
-    if args.zip:
-        n = build_zip(args.root, args.zip)
-        print(f"wrote {args.zip} ({n} files)")
     return 0
 
 

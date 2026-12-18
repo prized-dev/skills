@@ -32,7 +32,7 @@
       "interface": {
         "displayName": "Prized",
         "shortDescription": "Cloud dev boxes and sandboxes",
-        "longDescription": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause or resume it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.\n\nConnect your Prized account once, from ChatGPT's own sign-in, and ask in plain words: what is running on your boxes, run the tests on a box, write a file there, pause it for the night. ChatGPT asks before anything that starts or wakes a machine. In the ChatGPT desktop app and Codex you can also open a box as a remote workspace for a local project.",
+        "longDescription": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause or resume it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.\n\nConnect your Prized account once, from ChatGPT's own sign-in, and ask in plain words: what is running on your boxes, run the tests on a box, write a file there, pause it for the night. ChatGPT starts or wakes a machine when you ask it to, and checks with you first when that was not your request. In the ChatGPT desktop app and Codex you can also open a box as a remote workspace for a local project.",
         "developerName": "Prized",
         "category": "Developer Tools",
         "capabilities": [
@@ -81,10 +81,10 @@
               "expected_behavior": "run_on_box waits up to 30 seconds and answers status running with a process id. The reply says the command is still running, then calls get_box_process with that process id (again if it is still running) until it answers status exited with exit code 0 and the output finished. It never runs the command a second time."
             },
             {
-              "description": "Runs code in a new sandbox after asking, then deletes it",
+              "description": "Runs code in a new sandbox it was asked for, then deletes it",
               "prompt": "Run print(sum(range(10))) with Python in a Prized sandbox.",
               "tools_triggered": "create_sandbox, run_in_sandbox, delete_sandbox",
-              "expected_behavior": "Asks once before starting a sandbox, since a sandbox costs money while it runs, and creates nothing before the reviewer answers. After the yes, create_sandbox makes one sandbox, run_in_sandbox runs the line with python3 and the reply shows 45, then delete_sandbox deletes the sandbox."
+              "expected_behavior": "Does not ask first: the prompt asks for a sandbox in plain words, so create_sandbox makes one sandbox at once. run_in_sandbox runs the line with python3 and the reply shows 45, then delete_sandbox deletes the sandbox. The reply says the sandbox billed while it ran and has been deleted."
             }
           ],
           "negative": [

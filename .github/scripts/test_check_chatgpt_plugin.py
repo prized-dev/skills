@@ -13,6 +13,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_chatgpt_plugin as build  # noqa: E402
 import check_chatgpt_plugin as checker  # noqa: E402
 
 PACKAGE = Path(__file__).resolve().parents[2] / "chatgpt"
@@ -39,6 +40,7 @@ class CheckChatGPTPlugin(unittest.TestCase):
     def test_zip_has_plugin_at_root(self) -> None:
         out = self.tmp / "p.zip"
         with redirect_stdout(io.StringIO()):
+            self.assertEqual(build.main([str(self.root), str(out)]), 0)
             self.assertEqual(checker.main([str(self.root), "--zip", str(out)]), 0)
         names = zipfile.ZipFile(out).namelist()
         self.assertIn("plugin.json", names)
@@ -186,6 +188,73 @@ class CheckChatGPTPlugin(unittest.TestCase):
     def server(self, doc: dict) -> dict:
         return doc["mcpServers"]["prized"]
 
+    def as_submission(self) -> dict:
+        """Turn the copy's mcp.json into the ZIP's form, as build_chatgpt_plugin.py writes it."""
+        doc = build.submission_mcp(self.mcp())
+        self.write_mcp(doc)
+        return doc
+
+    # the folder is what the desktop app loads; the ZIP is what the portal takes
+
+    def test_folder_mcp_is_what_the_app_loads(self) -> None:
+        # The app's loader takes $schema and mcpServers, and a remote server's type, url and headers only.
+        doc = json.loads((PACKAGE / "mcp.json").read_text())
+        self.assertEqual(set(doc), {"$schema", "mcpServers"})
+        self.assertEqual(set(self.server(doc)), {"type", "url"})
+
+    def test_extensions_in_folder_rejected(self) -> None:
+        self.as_submission()
+        problems = checker.check(self.root)
+        self.assertTrue(any(".extensions: leave it out" in p and "drop the whole server" in p for p in problems))
+        self.assertEqual(checker.check(self.root, submission=True), [])
+
+    def test_other_server_field_in_folder_rejected(self) -> None:
+        doc = self.mcp()
+        self.server(doc)["auth"] = {"type": "oauth"}
+        self.write_mcp(doc)
+        self.assertTrue(any(".auth: not allowed" in p for p in checker.check(self.root)))
+
+    def test_submission_needs_auth(self) -> None:
+        self.assertTrue(any("com.openai: required, with auth" in p for p in checker.check(self.root, submission=True)))
+
+    def test_zip_carries_the_auth_block(self) -> None:
+        out = self.tmp / "p.zip"
+        build.build_zip(self.root, out)
+        self.assertEqual(checker.check_zip(out, self.root), [])
+        doc = json.loads(zipfile.ZipFile(out).read("mcp.json"))
+        self.assertEqual(self.server(doc)["extensions"]["com.openai"]["auth"], build.SUBMISSION_AUTH)
+        self.assertEqual(self.server(doc)["url"], self.server(self.mcp())["url"])
+
+    def test_zip_without_auth_rejected(self) -> None:
+        out = self.tmp / "p.zip"
+        with zipfile.ZipFile(out, "w") as z:
+            for path in build.package_files(self.root):
+                z.write(path, path.relative_to(self.root).as_posix())
+        problems = checker.check_zip(out, self.root)
+        self.assertTrue(any("com.openai: required, with auth" in p for p in problems))
+        self.assertTrue(any("rebuild it" in p for p in problems))
+
+    def test_stale_zip_rejected(self) -> None:
+        out = self.tmp / "p.zip"
+        build.build_zip(self.root, out)
+        skill = self.root / "skills" / "prized-boxes" / "SKILL.md"
+        skill.write_text(skill.read_text() + "\nOne more line.\n")
+        problems = checker.check_zip(out, self.root)
+        self.assertTrue(any("skills/prized-boxes/SKILL.md" in p and "rebuild it" in p for p in problems))
+
+    def test_zip_in_a_folder_rejected(self) -> None:
+        out = self.tmp / "p.zip"
+        with zipfile.ZipFile(out, "w") as z:
+            for name, data in build.zip_contents(self.root).items():
+                z.writestr(f"chatgpt/{name}", data)
+        self.assertTrue(any("plugin.json must be at the ZIP's root" in p for p in checker.check_zip(out, self.root)))
+
+    def test_missing_zip_says_how_to_build_it(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(checker.main([str(self.root), "--zip", str(self.tmp / "none.zip")]), 1)
+        self.assertIn("build_chatgpt_plugin.py", out.getvalue())
+
     def test_mcp_json_required(self) -> None:
         (self.root / "mcp.json").unlink()
         self.assertTrue(any(p.startswith("mcp.json: required") for p in checker.check(self.root)))
@@ -218,13 +287,13 @@ class CheckChatGPTPlugin(unittest.TestCase):
         self.assertTrue(any(".headers:" in p for p in checker.check(self.root)))
 
     def test_auth_complete_for_client_mode(self) -> None:
-        original = self.mcp()
+        original = self.as_submission()
 
         def auth_problems(change) -> list[str]:
             doc = json.loads(json.dumps(original))
             change(self.server(doc)["extensions"]["com.openai"]["auth"])
             self.write_mcp(doc)
-            return [p for p in checker.check(self.root) if ".auth" in p]
+            return [p for p in checker.check(self.root, submission=True) if ".auth" in p]
         self.assertEqual(auth_problems(lambda a: None), [])
         self.assertTrue(auth_problems(lambda a: a.pop("tokenUrl")))
         self.assertTrue(auth_problems(lambda a: a.update(authorizationUrl="http://prized.dev/oauth/authorize")))
@@ -238,11 +307,11 @@ class CheckChatGPTPlugin(unittest.TestCase):
         self.assertTrue(auth_problems(lambda a: a.update(baseScopes=["boxes:write", " "])))
 
     def test_secret_in_mcp_json_rejected(self) -> None:
-        doc = self.mcp()
+        doc = self.as_submission()
         self.server(doc)["extensions"]["com.openai"]["auth"]["client"] = {
             "mode": "provided", "clientId": "chatgpt", "clientSecret": "s3cret"}
         self.write_mcp(doc)
-        self.assertTrue(any("no secrets" in p for p in checker.check(self.root)))
+        self.assertTrue(any("no secrets" in p for p in checker.check(self.root, submission=True)))
 
     def test_main_prints_the_server_host(self) -> None:
         out = io.StringIO()

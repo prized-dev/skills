@@ -11,10 +11,10 @@ The person's explicit instructions come before these steps. The rules on money a
 
 ## Steps
 
-1. Call `get_profile`. It answers the account's `email` and `name`, and a `nickname` that names the workspace (`Prized: <workspace>`). If it fails because Prized is not connected, or says to reconnect, say that connecting is ChatGPT's own Prized sign-in (the person signs in, or makes an account, on Prized's page), and stop until they have done it. Never ask for a password, a sign-in code or an API key in the chat, and never pass one to a tool.
+1. Call `get_profile`. It answers the account's `email` and `name`, and a `nickname` that names the workspace (`Prized: <workspace>`). If there is no `get_profile` to call, or it fails because Prized is not connected or says to reconnect, follow "When Prized is not connected" below and stop there. Never ask for a password, a sign-in code or an API key in the chat, and never pass one to a tool.
 2. Call `list_boxes`. It answers `boxes`, each with `name`, `state`, `size` and `usable` (false for a teammate's box, which the tools leave alone).
 3. Tell the person, in a few lines: the account and workspace they are connected to, and each of their boxes with its name, size and state.
-4. With no box of their own, offer to start one, and wait for a yes: a box costs money while it runs. Ask for a name, or offer one, and say it pauses itself after two idle hours. On a yes, call `create_box` with `name` (leave `size` at its default unless they ask). If its answer has `ready` false, the box is still starting: say so, and do not create it again; `list_boxes` shows when it is running.
+4. With no box of their own, offer to start one, with a name (theirs or one you suggest), and say it pauses itself after two idle hours. Wait for a yes: a box costs money while it runs, and here it is your suggestion. If their own message already asked for a box, that message is the yes: skip the offer and say it bills while awake. Then call `create_box` with `name` (leave `size` at its default unless they ask). If its answer has `ready` false, the box is still starting: say so, and do not create it again; `list_boxes` shows when it is running.
 5. Offer two things to try, picked from what they have. For example:
    - with a running box: "Run `uname -a` on my box <name>", or "Clone <a repo> on my box and run its tests";
    - "Run a Python script in a Prized sandbox".
@@ -22,6 +22,10 @@ The person's explicit instructions come before these steps. The rules on money a
 Then follow the prized-boxes or prized-sandboxes skill for what they choose.
 
 In the ChatGPT desktop app or Codex, add one line: they can also open a box as a remote workspace for a project on their computer (the prized-remote-workspace skill). It is optional; everything above works without it.
+
+## When Prized is not connected
+
+If this chat has no Prized tools to call, say so plainly: Prized is installed, but its tools are not in this chat. Right after installing, the connection can still be starting, and a chat that began before it was ready may not get the tools even once it is, so first suggest a new chat with the same request; a reply in this chat may not help. If a new chat has no Prized tools either, or a tool says Prized no longer accepts this connection (or answers `Authentication required`), the person connects or reconnects Prized where their app lists its plugins or connected apps, or from a reconnect prompt the app shows. In ChatGPT on the web that is Prized's page at https://chatgpt.com/plugins. Other apps keep it in their own settings, so do not name a menu for them. Connecting opens Prized's own page, where the person signs in or makes an account.
 
 ## When something is refused
 
