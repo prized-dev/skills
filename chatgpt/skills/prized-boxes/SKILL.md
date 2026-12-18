@@ -41,7 +41,7 @@ The person's explicit instructions come before these defaults. These hold either
 
 ## What the tools do not do
 
-No tool copies a project from the person's computer: in the ChatGPT desktop app or Codex, the prized-remote-workspace skill does that. No tool changes billing, members or secrets, or makes a port public to the whole internet: those are in the Prized dashboard at https://prized.dev/dashboard. If a tool named above is not among this chat's Prized tools, it is not switched on for this workspace yet: say so, and point to the dashboard for that step.
+No tool copies a project from the person's computer: in the ChatGPT desktop app or Codex, the prized-remote-workspace skill does that. No tool changes billing, members or secrets, or makes a port public to the whole internet: those are in the Prized dashboard at https://prized.dev/dashboard. If a Prized tool this skill names is not among this chat's tools, it is not available to this connection: say so in one sentence, name the page in Prized where the person can do that step themselves (https://prized.dev/dashboard), and stop there. Never open the dashboard or any browser yourself to do it, and never ask the person to sign in somewhere so that you can.
 
 ## When you finish
 
