@@ -58,6 +58,19 @@ TOOLS = frozenset({
     "get_profile", "list_boxes", "create_box", "resume_box", "pause_box", "run_on_box", "get_box_process",
     "stop_box_process", "read_box_file", "write_box_file", "list_sandboxes", "create_sandbox", "run_in_sandbox",
     "read_sandbox_file", "write_sandbox_file", "fork_sandbox", "pause_sandbox", "resume_sandbox", "delete_sandbox",
+    # Managing a box (doppel #3030).
+    "get_box", "rename_box", "set_box_auto_pause", "resize_box", "grow_box_disk", "move_box", "fork_box",
+    "rebuild_box", "delete_box", "get_operation", "get_box_metrics",
+    # The rest of sandboxes (doppel #3032).
+    "get_sandbox", "list_sandbox_templates", "extend_sandbox", "set_sandbox_timeout", "keep_sandbox_running",
+    "get_sandbox_port", "open_sandbox_port", "close_sandbox_port",
+    # Around a box (doppel #3033).
+    "list_snapshots", "create_snapshot", "restore_snapshot", "delete_snapshot", "list_shared_ports",
+    "share_box_port", "unshare_box_port", "list_environments", "upgrade_box_environment",
+    # Reading the workspace and its secrets' names (doppel #3041).
+    "get_workspace", "list_members", "list_workspace_activity", "get_workspace_policies", "list_secrets",
+    # The CLI's sign-in, approved from the connection (doppel #3034; behind a flag).
+    "approve_cli_sign_in",
 })
 # A backticked name in a skill that reads as one of those tools.
 TOOL_LIKE = re.compile(r"`([a-z]+(?:_[a-z]+)*_(?:box|boxes|sandbox|sandboxes|file|process|profile))`")

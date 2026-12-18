@@ -339,8 +339,8 @@ class CheckChatGPTPlugin(unittest.TestCase):
         self.assertTrue(self.review(lambda r: r["test_cases"]["positive"][0].update(notes="x")))
 
     def test_review_names_only_published_tools(self) -> None:
-        problems = self.review(lambda r: r["test_cases"]["positive"][0].update(tools_triggered="list_boxes, delete_box"))
-        self.assertTrue(any("delete_box" in p for p in problems))
+        problems = self.review(lambda r: r["test_cases"]["positive"][0].update(tools_triggered="list_boxes, erase_box"))
+        self.assertTrue(any("erase_box" in p for p in problems))
 
     def test_reviewer_credentials_never_in_package(self) -> None:
         self.assertTrue(self.review(lambda r: r.update(test_credentials={"username": "demo"})))
@@ -408,8 +408,8 @@ class CheckChatGPTPlugin(unittest.TestCase):
 
     def test_skill_names_only_published_tools(self) -> None:
         skill = self.root / "skills" / "prized-boxes" / "SKILL.md"
-        skill.write_text(skill.read_text() + "\nCall `delete_box` when asked.\n")
-        self.assertTrue(any("delete_box" in p for p in checker.check(self.root)))
+        skill.write_text(skill.read_text() + "\nCall `erase_box` when asked.\n")
+        self.assertTrue(any("erase_box" in p for p in checker.check(self.root)))
 
 
 if __name__ == "__main__":

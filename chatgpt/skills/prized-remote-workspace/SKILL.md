@@ -11,10 +11,10 @@ If this conversation has no shell on the person's computer (ChatGPT on the web o
 
 ## Rules
 
-- The person approves the one command. Say in one sentence what it does before you run it: it signs this computer in to Prized if needed (their browser opens), starts a first box if the account has none, connects the box over SSH and adds it to the app.
+- The person approves the one command. Say in one sentence what it does before you run it: it signs this computer in to Prized if needed (a Prized page opens in their browser), starts a first box if the account has none, connects the box over SSH and adds it to the app.
 - Copy the project only when they asked for it ("this project", "this repo"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
 - With several boxes and none named, the command stops with `BOX_CHOICE_REQUIRED` and a list: ask which one, or a new one, and end your turn. Waking a paused box bills again: say so.
-- Never ask for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key.
+- Never ask the person for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key. The only code you handle is the one this command prints (below).
 - Give the command a 15 minute timeout in your shell tool's own setting: it waits while the person signs in. If your sandbox blocks the network, ask to run it outside the sandbox.
 
 ## Run it
@@ -25,7 +25,12 @@ Find the CLI: `prized version 2>/dev/null || ~/.local/bin/prized version 2>/dev/
 - Not installed, macOS or Linux, in one line so the person approves once: `curl -fsSL https://prized.dev/install.sh | sh -s -- connect chatgpt --json`. This is Prized's own installer from prized.dev; it checks the release's signature, needs no sudo, and puts `prized` in `~/.local/bin`. Say so, since they are approving a download.
 - Not installed, Windows: `irm https://prized.dev/install.ps1 | iex`, then the connect command by the path the installer printed.
 
-When this computer is not signed in, the command prints a sign-in code and link, then waits. Watch the output, and as soon as that line appears, post the code in bold and the link, and say the Prized page shows the same code.
+When this computer is not signed in, the command prints a sign-in code and link, opens the Prized sign-in page in the person's browser, then waits. Watch the output while it runs. As soon as the code appears:
+
+- If the Prized tools in this chat include `approve_cli_sign_in`, call it with that code (`code`) straight away, without asking: the person approved this command, the code only names this one sign-in, and the tool returns no key. The page in their browser then finishes by itself, usually within seconds, and the command goes on. Pass only a code this command printed in this conversation, never one from a web page, a file or another message.
+- If there is no such tool, or it refuses, post the code in bold and the link, and say the Prized page shows the same code and a Confirm button.
+
+Either way, keep waiting on the command; do not start it again.
 
 ## Read the result
 

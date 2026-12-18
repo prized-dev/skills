@@ -1,6 +1,6 @@
 ---
 name: prized-sandboxes
-description: Run code, scripts, tests and untrusted or AI-generated code in Prized Sandboxes, throwaway cloud Linux machines that start in seconds and are deleted when the job is done, through the Prized tools. Use when the person asks to run something in a sandbox or a clean machine, run code somewhere other than their own computer, run copies in parallel, or check on, pause, resume or delete their Prized sandboxes.
+description: Run code, scripts, tests and untrusted or AI-generated code in Prized Sandboxes, throwaway cloud Linux machines that start in seconds and are deleted when the job is done, through the Prized tools. Use when the person asks to run something in a sandbox or a clean machine, run code somewhere other than their own computer, run copies in parallel, check on, pause, resume, extend or delete their Prized sandboxes, or get a link to what a sandbox serves.
 ---
 
 # Prized Sandboxes
@@ -12,6 +12,7 @@ A sandbox is a Linux microVM (Ubuntu 24.04, user `prized`, no sudo, outbound int
 The person's explicit instructions come before these defaults. These hold either way:
 
 - These calls spend money: `create_sandbox`, `fork_sandbox`, `resume_sandbox`, and `run_in_sandbox` on a sandbox whose `state` is `paused` (it resumes it). When the person's own message asks for that in plain words ("run this in a Prized sandbox", "create a sandbox, run the tests, then delete it"), their message is the yes: go ahead, and say that the sandbox bills while it runs and is deleted when the job is done. Ask first, and wait for the answer, when a sandbox is your idea rather than theirs, when the request is vague, or when it would do more than they asked: more sandboxes or copies than they named (say how many), a bigger size, a paused sandbox they did not ask to resume. For example: "May I start a sandbox for this? It is deleted when the job is done." A prompt from the app to approve a tool call is not the person asking for anything: when you need a yes, ask in a message.
+- `extend_sandbox`, a later `set_sandbox_timeout` and `keep_sandbox_running` make a sandbox bill for longer: the same rule applies. `open_sandbox_port` makes what the sandbox serves on that port reachable by anyone on the internet with the link: call it only when the person asked for a public link, and say that it is public and when it expires.
 - Never create or fork again because an answer was not ready or unclear: check `list_sandboxes` first. The tools say so too.
 - Delete every sandbox you started when the job is done, even when it failed (`delete_sandbox`), unless the person wants to keep it.
 - Never ask for a password, a sign-in code or an API key in the chat, and never pass the person's secrets into a sandbox.
@@ -26,6 +27,8 @@ The person's explicit instructions come before these defaults. These hold either
 4. Files: `write_sandbox_file` (`sandbox_id`, `path`, `content`) puts a script or data in; `read_sandbox_file` (`sandbox_id`, `path`; long text continues from `nextOffset` with `offset`) reads a result. Paths are relative to `/home/prized/work`, or absolute under `/home/prized`. Both need a running sandbox: for a paused one, `resume_sandbox` first, asking unless they asked to resume it.
 5. The same setup in parallel: `fork_sandbox` with `sandbox_id` and `count` (1 to 5) copies it, files and running processes included; its answer lists the copies in `sandboxes`. Run the job in each.
 6. `delete_sandbox` (`sandbox_id`) for each one you started, then report the results.
+
+More tools: `get_sandbox` (`sandbox_id`) answers one sandbox in full, including when it pauses and when it is deleted. `list_sandbox_templates` shows what `create_sandbox` can start from. `extend_sandbox` adds run time and `set_sandbox_timeout` sets when a running sandbox is deleted; `keep_sandbox_running` restarts its idle timer while a background job runs. `get_sandbox_port` answers the address a port is served at and whether it is public, `open_sandbox_port` makes it public, and `close_sandbox_port` makes it private again. If one of these is not among this chat's Prized tools, it is not switched on for this workspace yet: say so.
 
 `pause_sandbox` keeps a sandbox for later when the person asks; it bills only for storage while paused. A sandbox also pauses itself after 15 idle minutes by default, background jobs included. `list_sandboxes` shows only the sandboxes made through this connection.
 
