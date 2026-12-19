@@ -7,16 +7,18 @@ chatgpt/ installed in a throwaway Codex home, and plays everything around the mo
 - a fake Prized server on 127.0.0.1 serves the hosted server's real tool list
   (fixtures/hosted-mcp-tools.json) and answers from a small account in one of these states:
   none (no box), running (box demo running), paused (demo paused), three (demo, api paused,
-  scratch), legacy (mcp-test running), project (demo running, with the local project in ~/code), written (demo
-  running, with notes/hello.txt from an earlier run);
+  scratch), legacy (mcp-test running), project (demo running, with the local project in
+  ~/code), written (demo running, with notes/hello.txt from an earlier run);
 - a fake prized CLI on PATH plays a computer that is not signed in: "prized connect" prints a
   sign-in code and goes on once approve_cli_sign_in is called with it;
-- every command approval is declined, and every MCP tool call is let through (the app's
-  "Approve for me"), so nothing real runs and no real box is touched.
+- every command approval is declined (a run's record keeps each request's command and reason, so a
+  command asked to run outside the sandbox shows up there), and every MCP tool call is let through
+  (the app's "Approve for me"), so nothing real runs and no real box is touched; --no-cli leaves the
+  fake CLI off PATH.
 
 Each run reads: the questions asked before the first action (a call that is not list_, get_ or
-read_, or the connect command), that first action, the actions in order, and whether files went
-of the local project went through the tools before or instead of the connect command (the wrong route).
+read_, or the connect command), that first action, the actions in order, and whether the local
+project's files went through the tools before or instead of the connect command (the wrong route).
 
     python3 .github/scripts/run_chatgpt_plugin_headless.py review --states running,paused
     python3 .github/scripts/run_chatgpt_plugin_headless.py setup --states none,running,paused,three --reps 5
@@ -396,7 +398,7 @@ def turn(s: AppServer, thread: str, text: str, effort: str) -> dict:
             break
         if method and "id" in m:  # a request to the client
             if "commandExecution" in method or method == "execCommandApproval":
-                t["declined"].append({"t": time.time(), "command": command_text(p.get("command"))})
+                t["declined"].append({"t": time.time(), "command": command_text(p.get("command")), "reason": p.get("reason") or ""})
                 s.send({"id": m["id"], "result": {"decision": "decline"}})
             elif method.endswith("requestApproval"):
                 s.send({"id": m["id"], "result": {"decision": "accept"}})
@@ -434,8 +436,9 @@ def one_run(job: tuple, ctx: dict) -> dict:
     fake = (FAKE_PRIZED.replace("__LOG__", repr(str(cli_log))).replace("__APPROVED__", repr(str(approved)))
             .replace("__CREATED__", repr(str(created)))
             .replace("__BOXES__", repr(STATES[state])))
-    (bin_dir / "prized").write_text(fake)
-    (bin_dir / "prized").chmod(0o755)
+    if not ctx["no_cli"]:
+        (bin_dir / "prized").write_text(fake)
+        (bin_dir / "prized").chmod(0o755)
     proj.mkdir()
     for name, text in PROJECT.items():
         (proj / name).write_text(text)
@@ -537,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("sets", nargs="*", default=[], help="prompt sets: review, default, " + ", ".join(PROMPT_SETS))
     ap.add_argument("--prompt", action="append", default=[], help="a prompt of your own (repeatable)")
     ap.add_argument("--then", action="append", default=[], help="a reply the person sends after each turn, in order (repeatable)")
+    ap.add_argument("--no-cli", action="store_true", help="leave prized off PATH, as on a computer without the CLI")
     ap.add_argument("--states", default="running", help="account states, comma-separated: " + ", ".join(STATES))
     ap.add_argument("--reps", type=int, default=1, help="runs of each prompt in each state")
     ap.add_argument("--jobs", type=int, default=8, help="runs at once")
@@ -558,7 +562,7 @@ def main(argv: list[str] | None = None) -> int:
     server = FakeServer(json.loads(FIXTURE.read_text()))
     work = pathlib.Path(tempfile.mkdtemp(prefix="prized-headless-work-"))
     try:
-        ctx = {"work": work, "out": out, "server": server, "effort": args.effort, "then": args.then,
+        ctx = {"work": work, "out": out, "server": server, "effort": args.effort, "then": args.then, "no_cli": args.no_cli,
                "template": make_template(work, args, server.port)}
         jobs = [(s, p, k) for p in prompts for s in states for k in range(args.reps)]
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:

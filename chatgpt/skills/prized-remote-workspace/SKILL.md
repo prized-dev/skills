@@ -21,7 +21,7 @@ If this conversation has no shell on the person's computer (ChatGPT on the web o
 - This command is the only way a project gets from this computer to a box, new or existing. Never copy files yourself through the Prized tools (`run_on_box` or `write_box_file` with pasted, base64 or tar contents), and never call `create_box` first: when they asked for a new box, add `--new` and the command makes it.
 - Copy the project only when they asked for it ("this project", "this repo", "this folder"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
 - Never ask the person for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key. The only codes you handle are the ones this command prints (below).
-- The command can wait several minutes for the sign-in: let it run, keep reading its output, and never start it again while it runs. If your sandbox blocks the network, ask to run it outside the sandbox.
+- Run the command outside the sandbox from the first try, in every form (installed or installer, full or copy-only): ask for that in the same request that runs it, with a plain justification such as "It needs the internet, writes Prized's own files and ~/.ssh, installs Prized's small background service and opens the app" (leave out the app for the copy-only form). One request, one approval card. Never run it inside the sandbox first to see whether it works. It can wait several minutes for the sign-in: let it run, keep reading its output, and never start it again while it runs.
 
 ## Run it
 
