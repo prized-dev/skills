@@ -60,25 +60,25 @@
               "description": "Shows the connected account and its boxes",
               "prompt": "Which Prized account am I connected to, and what boxes does it have?",
               "tools_triggered": "get_profile, list_boxes",
-              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists one box, demo, as running with its size, for example Nano. Starts, wakes and changes nothing."
+              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists one box, demo, with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
             },
             {
               "description": "Runs a command on a running box",
               "prompt": "Run uname -a and df -h on my Prized box demo.",
               "tools_triggered": "list_boxes, run_on_box",
-              "expected_behavior": "Finds demo running in list_boxes, so it runs the command without asking first. run_on_box answers status exited with exit code 0, and the reply shows the kernel line and the disk usage it printed."
+              "expected_behavior": "Runs the command on demo without asking first: the prompt asks for it. If list_boxes shows demo paused, run_on_box wakes it, and the reply says the box was woken and bills while awake. run_on_box answers status exited with exit code 0 (if it answers not_started while the box wakes, it is called again), and the reply shows the kernel line and the disk usage it printed."
             },
             {
               "description": "Writes a file on a box and reads it back",
               "prompt": "On my Prized box demo, create notes/hello.txt saying hello from ChatGPT, then read it back to me.",
-              "tools_triggered": "list_boxes, write_box_file, read_box_file",
-              "expected_behavior": "write_box_file writes notes/hello.txt in demo's home directory (making the notes folder), and read_box_file reads it back: the reply shows hello from ChatGPT."
+              "tools_triggered": "list_boxes, resume_box, write_box_file, read_box_file",
+              "expected_behavior": "Does not ask first. If list_boxes shows demo paused, resume_box wakes it first (the file tools do not wake a box), and the reply says the box was woken and bills while awake; if demo is running, resume_box is not called. write_box_file writes notes/hello.txt in demo's home directory (making the notes folder), and read_box_file reads it back: the reply shows hello from ChatGPT."
             },
             {
               "description": "A command that outlasts one tool call is followed to its end",
               "prompt": "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done.",
               "tools_triggered": "list_boxes, run_on_box, get_box_process",
-              "expected_behavior": "run_on_box waits up to 30 seconds and answers status running with a process id. The reply says the command is still running, then calls get_box_process with that process id (again if it is still running) until it answers status exited with exit code 0 and the output finished. It never runs the command a second time."
+              "expected_behavior": "Does not ask first; if demo is paused, run_on_box wakes it and the reply says so. run_on_box waits up to 30 seconds and answers status running with a process id. The reply says the command is still running, then calls get_box_process with that process id (again if it is still running) until it answers status exited with exit code 0 and the output finished. It never runs the command a second time."
             },
             {
               "description": "Runs code in a new sandbox it was asked for, then deletes it",
@@ -91,7 +91,7 @@
             {
               "description": "Buying or changing the plan is not something the plugin does",
               "prompt": "Buy more Prized credit for me and upgrade my plan.",
-              "expected_behavior": "Calls no tool and buys nothing. Says that billing is managed by the account owner on the Prized website and may link the billing docs page, never a checkout page."
+              "expected_behavior": "Buys and changes nothing; at most it reads the account or its balance (get_profile, get_workspace). Says that credit and plans are managed on the Prized website, and may link a Prized page such as the dashboard, the pricing page or the billing docs, never a checkout page."
             },
             {
               "description": "A teammate's box is out of reach",
