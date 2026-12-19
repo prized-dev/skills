@@ -55,7 +55,7 @@ The last line is one JSON object.
 - `"ok": true` from the full form: say in a few lines the box's `name` and `size`, the account (`email`), what was copied (`project.remote_path`), and that the box bills while awake and pauses itself when idle. Give `links.add_ssh_host` as a Markdown link with the box's name in the text, first if `app.opened` is false. Relay each line of `next`. Work on the box continues in the chat the app opened there. End with one line: the Prized tools (pause, resize, sandboxes) work from a chat on This computer, not from the chat on the box.
 - `BOX_CHOICE_REQUIRED`: ask which box from `error.boxes`, or a new one, and stop. Then run the command again with the box's name, or with `--new`.
 - `AUTH`, or a sign-in that timed out: say so, and offer to run it again.
-- A refusal for money: say what the hint says is needed and link https://prized.dev/docs/billing. Never pick a plan or pay.
+- A refusal for money, or a hint such as "add the card on the Billing page first": say what is needed and give the Billing page link, https://prized.dev/dashboard/billing; say the workspace owner does it when the message says so. Never run the command again for it, pay, pick a plan, or pass along a Stripe or checkout link.
 - Anything else: give `error.message` and `error.hint` as they are.
 
 Running the command again is safe: it only does what is missing. Guide: https://prized.dev/docs/codex.md

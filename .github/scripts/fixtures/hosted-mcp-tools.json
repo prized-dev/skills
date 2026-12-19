@@ -147,7 +147,7 @@
   {
    "name": "create_box",
    "title": "Create a box (spends money)",
-   "description": "Use this when the person asks for a new Prized box, a persistent cloud Linux dev machine with sudo. It spends the workspace's money while it exists (compute while awake, disk while paused), so ask first unless the person asked for a box, or for work that needs one when they have none. Never a GPU box.",
+   "description": "Use this when the person asks for a new Prized box, a persistent cloud Linux dev machine with sudo. It spends the workspace's money while it exists (compute while awake, disk while paused), so ask first unless the person asked for a box, or for work that needs one when they have none, such as setting up Prized. Never a GPU box.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5045,9 +5045,9 @@
    "annotations": {
     "title": "Approve a Prized CLI sign-in",
     "readOnlyHint": false,
-    "destructiveHint": true,
+    "destructiveHint": false,
     "idempotentHint": true,
-    "openWorldHint": true
+    "openWorldHint": false
    },
    "_meta": {
     "securitySchemes": [

@@ -17,7 +17,7 @@ A box is a cloud Linux machine of the person's own (https://prized.dev), with su
 - Act only on boxes `list_boxes` marks `usable: true` (the person's own). A teammate's box is listed and left alone: the tools refuse it.
 - Never run a command again to check on it, and never create a box again because the first answer was not ready: check with `get_box_process` or `list_boxes`.
 - Never ask for a password, a sign-in code or an API key in the chat, and never write one into a command or a file.
-- Never quote prices from memory: link https://prized.dev/pricing. Relay a refusal for money or a spending limit as the tool words it; never start a checkout or pick a plan.
+- Never quote prices from memory: link https://prized.dev/pricing. Relay a refusal for money or a spending limit as the tool words it, with the Billing page link it gives (https://prized.dev/dashboard/billing), and say the workspace owner does it when the message says so. Never retry the refused call, pay, pick a plan, or pass along a Stripe or checkout link.
 - If this chat has no Prized tools, say in one sentence to ask again in a new chat. If a tool says Prized must be reconnected, say to reconnect it where the app lists its plugins.
 
 ## Steps

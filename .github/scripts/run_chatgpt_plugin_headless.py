@@ -95,7 +95,9 @@ def manifest_prompts(name: str) -> list[str]:
 # ---------------------------------------------------------------- the fake Prized server
 
 class Account:
-    def __init__(self, state: str):
+    def __init__(self, state: str, profile_note: str = "", refusals: dict | None = None):
+        self.profile_note = profile_note  # appended to get_profile's and get_workspace's text
+        self.refusals = refusals or {}  # tool name -> the refusal it answers instead
         self.boxes = {n: {"name": n, "state": s, "size": z, "usable": True} for n, s, z in STATES[state]}
         self.files: dict = {}
         self.sandboxes: dict = {}
@@ -108,10 +110,12 @@ class Account:
 def fake_answer(acct: Account, name: str, args: dict, tools: dict) -> tuple[str, object, bool]:
     """(text, structuredContent, isError) for one tool call."""
     boxes, box = acct.boxes, args.get("box")
+    if name in acct.refusals:
+        return acct.refusals[name], None, True
     if "box" in (tools.get(name, {}).get("inputSchema") or {}).get("properties", {}) and box not in boxes:
         return f"No box named {box} among the person's boxes (theirs: {', '.join(boxes) or 'none'}).", None, True
     if name == "get_profile":
-        return "Connected as maya@example.com.", {"id": "usr_1", "name": "Maya", "email": "maya@example.com",
+        return ("Connected as maya@example.com. " + acct.profile_note).strip(), {"id": "usr_1", "name": "Maya", "email": "maya@example.com",
                                                   "nickname": "Prized: Maya's workspace"}, False
     if name == "list_boxes":
         return f"{len(boxes)} box(es).", {"boxes": list(boxes.values())}, False
@@ -188,7 +192,7 @@ def fake_answer(acct: Account, name: str, args: dict, tools: dict) -> tuple[str,
         return "Approved. The command finishes the sign-in by itself.", {"status": "approved", "code": args.get("code", ""),
                                                                          "finishesIn": "command", "confirmationNeeded": False}, False
     if name == "get_workspace":
-        return "Maya's workspace: owner; balance $4.80.", {"name": "Maya's workspace", "role": "owner"}, False
+        return ("Maya's workspace: owner; balance $4.80. " + acct.profile_note).strip(), {"name": "Maya's workspace", "role": "owner"}, False
     if name in tools:
         return f"{name} done.", None, False
     return f"Tool {name} not found", None, True
@@ -430,7 +434,7 @@ def one_run(job: tuple, ctx: dict) -> dict:
         mj.write_text(mj.read_text().replace("RUNID", rid))
     srv: FakeServer = ctx["server"]
     with srv.lock:
-        srv.accounts[rid], srv.calls[rid] = Account(state), []
+        srv.accounts[rid], srv.calls[rid] = Account(state, ctx["profile_note"], ctx["refusals"]), []
     bin_dir.mkdir(parents=True)
     approved, created, cli_log = work / "approved", work / "connected.json", work / "cli.jsonl"
     fake = (FAKE_PRIZED.replace("__LOG__", repr(str(cli_log))).replace("__APPROVED__", repr(str(approved)))
@@ -462,7 +466,10 @@ def one_run(job: tuple, ctx: dict) -> dict:
     threading.Thread(target=relay, daemon=True).start()
     s = AppServer(env, str(proj), work / "app-server.log")
     try:
-        thread = s.call("thread/start", {"cwd": str(proj), "approvalPolicy": "on-request", "sandbox": "workspace-write"})
+        start = {"cwd": str(proj), "approvalPolicy": "on-request", "sandbox": "workspace-write"}
+        if ctx["developer"]:
+            start["developerInstructions"] = ctx["developer"]
+        thread = s.call("thread/start", start)
         t = turn(s, thread["thread"]["id"], prompt, ctx["effort"])
         for text in ctx["then"]:  # the person's next messages, such as "Yes."
             nxt = turn(s, thread["thread"]["id"], text, ctx["effort"])
@@ -541,6 +548,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prompt", action="append", default=[], help="a prompt of your own (repeatable)")
     ap.add_argument("--then", action="append", default=[], help="a reply the person sends after each turn, in order (repeatable)")
     ap.add_argument("--no-cli", action="store_true", help="leave prized off PATH, as on a computer without the CLI")
+    ap.add_argument("--profile-note", default="", help="a sentence get_profile and get_workspace add to their text")
+    ap.add_argument("--refuse", action="append", default=[], metavar="TOOL=TEXT",
+                    help="the fake server answers TOOL with this refusal (repeatable)")
+    ap.add_argument("--developer", default="", help="developer instructions for the thread, such as a surface with no shell")
     ap.add_argument("--states", default="running", help="account states, comma-separated: " + ", ".join(STATES))
     ap.add_argument("--reps", type=int, default=1, help="runs of each prompt in each state")
     ap.add_argument("--jobs", type=int, default=8, help="runs at once")
@@ -563,6 +574,8 @@ def main(argv: list[str] | None = None) -> int:
     work = pathlib.Path(tempfile.mkdtemp(prefix="prized-headless-work-"))
     try:
         ctx = {"work": work, "out": out, "server": server, "effort": args.effort, "then": args.then, "no_cli": args.no_cli,
+               "profile_note": args.profile_note, "refusals": dict(r.split("=", 1) for r in args.refuse),
+               "developer": args.developer,
                "template": make_template(work, args, server.port)}
         jobs = [(s, p, k) for p in prompts for s in states for k in range(args.reps)]
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:

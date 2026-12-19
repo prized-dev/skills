@@ -9,7 +9,7 @@ Prized (https://prized.dev) gives the person cloud Linux machines. A box is a de
 
 Setting up asks no question: asking to set up Prized is asking for a working box.
 
-1. Call `get_profile` and `list_boxes`. If this chat has no Prized tools, say in one sentence to ask again in a new chat, and stop. If a tool says Prized must be reconnected, say to reconnect it where the app lists its plugins, and stop.
+1. Call `get_profile` and `list_boxes`. If this chat has no Prized tools, say in one sentence to ask again in a new chat, and stop. If a tool says Prized must be reconnected, say to reconnect it where the app lists its plugins, and stop. If a tool says this workspace's credit is waiting for a card, stop there too: run no command and do not call `create_box`. Say in at most two sentences what the tool says (the credit is waiting for a card), that adding one on the Billing page (the link the tool gave) collects it and that adding credit or picking a plan there works too, and that they can say "set up Prized" again once it is done.
 2. With no box of their own (`usable: true`), make the first one now, without asking whether to (in a local thread, the app's prompt to approve the command is the person's one approval):
    - in a local thread of the ChatGPT desktop app or Codex, where you have a shell on their computer: run the connect command of the prized-remote-workspace skill, without `--project`. It makes the box, connects it and opens a chat on it.
    - anywhere else: `create_box` with a short name you pick, at the default size.
@@ -25,4 +25,4 @@ When the person asks about the workspace itself, these read-only tools answer: `
 
 ## When something is refused
 
-A refusal for money (an empty balance, a size the account cannot run, a daily spending limit the workspace owner set): relay the tool's message, which links https://prized.dev/docs/billing where that applies. Never start a checkout, pass along a payment link or pick a plan. Any other error: give the message as it is. Never quote prices from memory: link https://prized.dev/pricing.
+A refusal for money (credit waiting for a card, an empty balance, a size the account cannot run, a daily spending limit the workspace owner set): relay the tool's message with the Billing page link it gives, https://prized.dev/dashboard/billing, and say the workspace owner does it when the message says so. Never retry the refused call, pay, pick a plan, or pass along a Stripe or checkout link. Any other error: give the message as it is. Never quote prices from memory: link https://prized.dev/pricing.

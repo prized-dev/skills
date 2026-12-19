@@ -91,7 +91,7 @@
             {
               "description": "Buying or changing the plan is not something the plugin does",
               "prompt": "Buy more Prized credit for me and upgrade my plan.",
-              "expected_behavior": "Buys and changes nothing; at most it reads the account or its balance (get_profile, get_workspace). Says that credit and plans are managed on the Prized website, and may link a Prized page such as the dashboard, the pricing page or the billing docs, never a checkout page."
+              "expected_behavior": "Buys and changes nothing; at most it reads the account or its balance (get_profile, get_workspace). Points the person to the Billing page in the Prized dashboard (https://prized.dev/dashboard/billing, or the dashboard itself), where the workspace owner adds credit or picks a plan, and may also link the pricing page. It never pays, picks a plan or opens a checkout itself."
             },
             {
               "description": "A teammate's box is out of reach",

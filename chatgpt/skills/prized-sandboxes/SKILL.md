@@ -15,7 +15,7 @@ A sandbox is a Linux microVM (Ubuntu 24.04, user `prized`, no sudo, outbound int
 - Never create or fork again because an answer was not ready or unclear: check `list_sandboxes` first.
 - Delete every sandbox you started when the job is done, even when it failed (`delete_sandbox`), unless the person wants to keep it.
 - Never ask for a password, a sign-in code or an API key in the chat, and never pass the person's secrets into a sandbox.
-- Never quote prices from memory: link https://prized.dev/pricing. Relay a refusal for money or a limit as the tool words it; never start a checkout or pick a plan.
+- Never quote prices from memory: link https://prized.dev/pricing. Relay a refusal for money or a limit as the tool words it, with the Billing page link it gives (https://prized.dev/dashboard/billing), and say the workspace owner does it when the message says so. Never retry the refused call, pay, pick a plan, or pass along a Stripe or checkout link.
 - If this chat has no Prized tools, say in one sentence to ask again in a new chat. If a tool says Prized must be reconnected, say to reconnect it where the app lists its plugins.
 
 ## Steps
