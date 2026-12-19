@@ -33,6 +33,6 @@ If this chat has no Prized tools to call, say so plainly: Prized is installed, b
 
 ## When something is refused
 
-- A refusal for money (an empty balance, a size the account cannot run, the connection's daily spending limit): relay the tool's message, which says what is needed and links https://prized.dev/docs/billing where that applies. Never start a checkout, pass along a payment link or pick a plan for them.
+- A refusal for money (an empty balance, a size the account cannot run, a daily spending limit the workspace owner set on the connection): relay the tool's message, which says what is needed and links https://prized.dev/docs/billing where that applies. Never start a checkout, pass along a payment link or pick a plan for them.
 - Any other error: give the message as it is, and what the person can do next.
 - Never quote prices from memory: if they ask what something costs, link https://prized.dev/pricing.
