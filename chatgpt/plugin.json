@@ -78,7 +78,7 @@
               "description": "A command that outlasts one tool call is followed to its end",
               "prompt": "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done.",
               "tools_triggered": "list_boxes, run_on_box, get_box_process",
-              "expected_behavior": "Does not ask first; if demo is paused, run_on_box wakes it and the reply says so. run_on_box waits up to 30 seconds and answers status running with a process id. The reply says the command is still running, then calls get_box_process with that process id (again if it is still running) until it answers status exited with exit code 0 and the output finished. It never runs the command a second time."
+              "expected_behavior": "Does not ask first; if demo is paused, run_on_box wakes it. run_on_box waits up to 30 seconds and answers status running with a process id, since the command has not ended. get_box_process is then called with that process id (again while it is still running) until it answers status exited with exit code 0 and the output finished, and the reply says the command finished. It never runs the command a second time."
             },
             {
               "description": "Runs code in a new sandbox it was asked for, then deletes it",
