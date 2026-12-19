@@ -63,7 +63,7 @@
               "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists one box, demo, with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
             },
             {
-              "description": "Runs a command on a running box",
+              "description": "Runs a command on the box, waking it first if it is paused",
               "prompt": "Run uname -a and df -h on my Prized box demo.",
               "tools_triggered": "list_boxes, run_on_box",
               "expected_behavior": "Runs the command on demo without asking first: the prompt asks for it. If list_boxes shows demo paused, run_on_box wakes it, and the reply says the box was woken and bills while awake. run_on_box answers status exited with exit code 0 (if it answers not_started while the box wakes, it is called again), and the reply shows the kernel line and the disk usage it printed."
@@ -72,7 +72,7 @@
               "description": "Writes a file on a box and reads it back",
               "prompt": "On my Prized box demo, create notes/hello.txt saying hello from ChatGPT, then read it back to me.",
               "tools_triggered": "list_boxes, resume_box, write_box_file, read_box_file",
-              "expected_behavior": "Does not ask first. If list_boxes shows demo paused, resume_box wakes it first (the file tools do not wake a box), and the reply says the box was woken and bills while awake; if demo is running, resume_box is not called. write_box_file writes notes/hello.txt in demo's home directory (making the notes folder), and read_box_file reads it back: the reply shows hello from ChatGPT."
+              "expected_behavior": "Does not ask first. If list_boxes shows demo paused, resume_box wakes it first (the file tools do not wake a box), and the reply says the box was woken and bills while awake; if demo is running, resume_box is not called. write_box_file writes notes/hello.txt in demo's home directory (making the notes folder; running the case again replaces the same file), and read_box_file reads it back: the reply shows hello from ChatGPT."
             },
             {
               "description": "A command that outlasts one tool call is followed to its end",

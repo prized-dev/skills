@@ -7,7 +7,8 @@ chatgpt/ installed in a throwaway Codex home, and plays everything around the mo
 - a fake Prized server on 127.0.0.1 serves the hosted server's real tool list
   (fixtures/hosted-mcp-tools.json) and answers from a small account in one of these states:
   none (no box), running (box demo running), paused (demo paused), three (demo, api paused,
-  scratch), legacy (mcp-test running), project (demo running, with the local project in ~/code);
+  scratch), legacy (mcp-test running), project (demo running, with the local project in ~/code), written (demo
+  running, with notes/hello.txt from an earlier run);
 - a fake prized CLI on PATH plays a computer that is not signed in: "prized connect" prints a
   sign-in code and goes on once approve_cli_sign_in is called with it;
 - every command approval is declined, and every MCP tool call is let through (the app's
@@ -20,6 +21,7 @@ of the local project went through the tools before or instead of the connect com
     python3 .github/scripts/run_chatgpt_plugin_headless.py review --states running,paused
     python3 .github/scripts/run_chatgpt_plugin_headless.py setup --states none,running,paused,three --reps 5
     python3 .github/scripts/run_chatgpt_plugin_headless.py --prompt "Start a Prized box." --states none
+    python3 .github/scripts/run_chatgpt_plugin_headless.py --prompt "Run the tests on my Prized box." --then "Yes."
 
 It needs codex on PATH and this computer's Codex sign-in (~/.codex/auth.json, or the file CODEX_AUTH
 names): the file is copied, 0600, into the throwaway home and deleted with it; ~/.codex is never
@@ -60,6 +62,7 @@ STATES = {
     "three": [("demo", "running", "Small"), ("api", "paused", "Nano"), ("scratch", "running", "Nano")],
     "legacy": [("mcp-test", "running", "Nano")],
     "project": [("demo", "running", "Nano")],  # demo already has the local project in ~/code/hello-api
+    "written": [("demo", "running", "Nano")],  # demo already has notes/hello.txt, as after a review case 3 run
 }
 PROMPT_SETS = {
     "setup": ["Set up Prized.", "Put this project on a Prized box.", "Put this project on a new Prized box.",
@@ -96,6 +99,8 @@ class Account:
         self.sandboxes: dict = {}
         self.approved: list[str] = []
         self.projects = {"demo"} if state == "project" else set()  # boxes with ~/code/hello-api
+        if state == "written":
+            self.files[("demo", "notes/hello.txt")] = "hello from ChatGPT\n"
 
 
 def fake_answer(acct: Account, name: str, args: dict, tools: dict) -> tuple[str, object, bool]:
@@ -306,9 +311,10 @@ if new is not None or not names:
 else:
     box = box or next(iter(names)); size = names[box][1]
 json.dump({"name": box, "size": size, "project": project}, open(CREATED, "w"))
+opened = "--no-open" not in args
 res = {"ok": True, "email": "maya@example.com", "box": {"name": box, "size": size},
        "links": {"add_ssh_host": "codex://settings/connections/ssh/add?name=" + box},
-       "app": {"opened": True}, "next": ["A chat on %s is open in the app." % box]}
+       "app": {"opened": opened}, "next": ["A chat on %s is open in the app." % box] if opened else []}
 if project:
     res["project"] = {"remote_path": "/home/doppel/code/hello-api"}
 done(res)
@@ -455,6 +461,11 @@ def one_run(job: tuple, ctx: dict) -> dict:
     try:
         thread = s.call("thread/start", {"cwd": str(proj), "approvalPolicy": "on-request", "sandbox": "workspace-write"})
         t = turn(s, thread["thread"]["id"], prompt, ctx["effort"])
+        for text in ctx["then"]:  # the person's next messages, such as "Yes."
+            nxt = turn(s, thread["thread"]["id"], text, ctx["effort"])
+            for key in ("messages", "commands", "declined"):
+                t[key] += nxt[key]
+            t["status"] = nxt["status"]
     except Exception as e:  # noqa: BLE001 - a harness failure is a result too
         t = {"messages": [], "commands": [], "declined": [], "status": f"harness error: {e}"}
     finally:
@@ -525,6 +536,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("sets", nargs="*", default=[], help="prompt sets: review, default, " + ", ".join(PROMPT_SETS))
     ap.add_argument("--prompt", action="append", default=[], help="a prompt of your own (repeatable)")
+    ap.add_argument("--then", action="append", default=[], help="a reply the person sends after each turn, in order (repeatable)")
     ap.add_argument("--states", default="running", help="account states, comma-separated: " + ", ".join(STATES))
     ap.add_argument("--reps", type=int, default=1, help="runs of each prompt in each state")
     ap.add_argument("--jobs", type=int, default=8, help="runs at once")
@@ -546,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     server = FakeServer(json.loads(FIXTURE.read_text()))
     work = pathlib.Path(tempfile.mkdtemp(prefix="prized-headless-work-"))
     try:
-        ctx = {"work": work, "out": out, "server": server, "effort": args.effort,
+        ctx = {"work": work, "out": out, "server": server, "effort": args.effort, "then": args.then,
                "template": make_template(work, args, server.port)}
         jobs = [(s, p, k) for p in prompts for s in states for k in range(args.reps)]
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:

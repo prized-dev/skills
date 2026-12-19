@@ -5,14 +5,18 @@ description: Open a Prized box as a remote SSH workspace in the ChatGPT desktop 
 
 # A Prized box as a remote workspace
 
-One `prized` command, run in a shell on the person's computer, signs this computer in to Prized, makes or picks the box, adds it to the ChatGPT desktop app or Codex as an SSH remote, opens a chat on it, and can copy a local project there.
+One `prized` command, run in a shell on the person's computer, signs this computer in to Prized, makes or picks the box, and connects it over SSH. In its full form it also adds the box to the ChatGPT desktop app or Codex, opens a chat on it and signs Codex in there; in its copy-only form it only copies a local folder to the box.
 
 If this conversation has no shell on the person's computer (ChatGPT on the web or the phone, or a thread that is not local), run nothing. Say that this needs a local thread in the desktop app or Codex, and offer to work on a box through the tools instead (the prized-boxes skill).
 
 ## Rules
 
-- This command is only for setting up Prized, for putting, opening, copying or moving a project on a box, and for opening a box as a remote workspace. Running something on a box (tests, a build, a command) uses the Prized tools (the prized-boxes skill), even when the project is not on the box yet.
-- When the person's message asks for one of those, run the command without asking in the chat: the app shows them the command to approve, and that is their one approval. In the message that runs it, state in one sentence what it does: it signs this computer in to Prized, makes or picks the box, connects it over SSH and adds it to the app, copies the project when asked, and signs Codex in on the box (copying this computer's Codex API-key sign-in there, if it has one).
+- The command has two forms; pick the right one the first time.
+  - **Full form**, for setting up Prized, for putting, opening or moving this project on a box to work on it there ("put this project on a Prized box", "move this repo to a new box"), and for opening a box as a remote workspace. It signs this computer in to Prized, makes or picks the box, connects it over SSH, adds it to the app and opens a chat there, copies the project when asked, and signs Codex in on the box (copying this computer's Codex API-key sign-in there, if it has one).
+  - **Copy-only form**, with `--no-sign-in --no-open` added, only when they asked to copy a folder or project to a box ("copy this folder to my box"), and for the copy the person accepted after asking to run something on their box. It signs this computer's Prized CLI in if needed, connects the box over SSH and copies the folder once. It does not sign Codex in on the box or open the app; afterwards the work goes on through the tools (`run_on_box` in `project.remote_path`).
+- Running something on a box (tests, a build, a command) uses the Prized tools (the prized-boxes skill), even when the project is not on the box yet.
+- When the person's message asks for one of those, run that form without asking in the chat: the app shows them the command to approve, and that is their one approval. In the message that runs it, state in one sentence what that form does, as listed above.
+- If the app's review rejects the command, never run it again with other flags to get past the review: say in one sentence what was rejected and why, and stop.
 - The command picks the box: the one they named; else, with no box, it makes the first one; with one box, it uses that one (waking it if paused, which bills again: say so); with several, it stops with `BOX_CHOICE_REQUIRED`. Add `--new` when they asked for a new box, and `--size <name>` only when they named a size. Do not promise a size: the command picks a first box's size from the account's balance.
 - This command is the only way a project gets from this computer to a box, new or existing. Never copy files yourself through the Prized tools (`run_on_box` or `write_box_file` with pasted, base64 or tar contents), and never call `create_box` first: when they asked for a new box, add `--new` and the command makes it.
 - Copy the project only when they asked for it ("this project", "this repo", "this folder"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
@@ -23,7 +27,7 @@ If this conversation has no shell on the person's computer (ChatGPT on the web o
 
 Find the CLI: `prized version 2>/dev/null || ~/.local/bin/prized version 2>/dev/null || echo "prized: not installed"`.
 
-- Installed: `prized connect chatgpt --json --approve-in-app`, plus a box's name, `--new` or `--project .` as the rules say.
+- Installed: `prized connect chatgpt --json --approve-in-app`, plus a box's name, `--new`, `--project .` and, for the copy-only form, `--no-sign-in --no-open`, as the rules say.
 - Not installed, macOS or Linux, in one line so the person approves once: `curl -fsSL https://prized.dev/install.sh | sh -s -- connect chatgpt --json --approve-in-app`, plus the same additions. This is Prized's own installer from prized.dev; it checks the release's signature, needs no sudo, and puts `prized` in `~/.local/bin`. Say so, since they are approving a download.
 - Not installed, Windows: `irm https://prized.dev/install.ps1 | iex`, then the connect command by the path the installer printed.
 
@@ -47,7 +51,8 @@ Without the tool, or if it refuses: post the sign-in code in bold and the link t
 
 The last line is one JSON object.
 
-- `"ok": true`: say in a few lines the box's `name` and `size`, the account (`email`), what was copied (`project.remote_path`), and that the box bills while awake and pauses itself when idle. Give `links.add_ssh_host` as a Markdown link with the box's name in the text, first if `app.opened` is false. Relay each line of `next`. Work on the box continues in the chat the app opened there. End with one line: the Prized tools (pause, resize, sandboxes) work from a chat on This computer, not from the chat on the box.
+- `"ok": true` from the copy-only form: say in one sentence which box the folder was copied to (`project.remote_path`), then go on with what they asked through the tools. Do not mention the app or a chat on the box.
+- `"ok": true` from the full form: say in a few lines the box's `name` and `size`, the account (`email`), what was copied (`project.remote_path`), and that the box bills while awake and pauses itself when idle. Give `links.add_ssh_host` as a Markdown link with the box's name in the text, first if `app.opened` is false. Relay each line of `next`. Work on the box continues in the chat the app opened there. End with one line: the Prized tools (pause, resize, sandboxes) work from a chat on This computer, not from the chat on the box.
 - `BOX_CHOICE_REQUIRED`: ask which box from `error.boxes`, or a new one, and stop. Then run the command again with the box's name, or with `--new`.
 - `AUTH`, or a sign-in that timed out: say so, and offer to run it again.
 - A refusal for money: say what the hint says is needed and link https://prized.dev/docs/billing. Never pick a plan or pay.
