@@ -11,10 +11,11 @@ If this conversation has no shell on the person's computer (ChatGPT on the web o
 
 ## Rules
 
-- When the person's message asks for this (or for setting up Prized), run the command without asking in the chat: the app shows them the command to approve, and that is their one approval. In the message that runs it, state in one sentence what it does: it signs this computer in to Prized, makes or picks the box, connects it over SSH and adds it to the app, copies the project when asked, and signs Codex in on the box (copying this computer's Codex API-key sign-in there, if it has one).
+- This command is only for setting up Prized, for putting, opening, copying or moving a project on a box, and for opening a box as a remote workspace. Running something on a box (tests, a build, a command) uses the Prized tools (the prized-boxes skill), even when the project is not on the box yet.
+- When the person's message asks for one of those, run the command without asking in the chat: the app shows them the command to approve, and that is their one approval. In the message that runs it, state in one sentence what it does: it signs this computer in to Prized, makes or picks the box, connects it over SSH and adds it to the app, copies the project when asked, and signs Codex in on the box (copying this computer's Codex API-key sign-in there, if it has one).
 - The command picks the box: the one they named; else, with no box, it makes the first one; with one box, it uses that one (waking it if paused, which bills again: say so); with several, it stops with `BOX_CHOICE_REQUIRED`. Add `--new` when they asked for a new box, and `--size <name>` only when they named a size. Do not promise a size: the command picks a first box's size from the account's balance.
 - This command is the only way a project gets from this computer to a box, new or existing. Never copy files yourself through the Prized tools (`run_on_box` or `write_box_file` with pasted, base64 or tar contents), and never call `create_box` first: when they asked for a new box, add `--new` and the command makes it.
-- Copy the project only when they asked for it or for work on it there ("this project", "this repo", "this folder", "run the tests on my box"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
+- Copy the project only when they asked for it ("this project", "this repo", "this folder"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
 - Never ask the person for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key. The only codes you handle are the ones this command prints (below).
 - The command can wait several minutes for the sign-in: let it run, keep reading its output, and never start it again while it runs. If your sandbox blocks the network, ask to run it outside the sandbox.
 
@@ -46,7 +47,7 @@ Without the tool, or if it refuses: post the sign-in code in bold and the link t
 
 The last line is one JSON object.
 
-- `"ok": true`: say in a few lines the box's `name` and `size`, the account (`email`), what was copied (`project.remote_path`), and that the box bills while awake and pauses itself when idle. Give `links.add_ssh_host` as a Markdown link with the box's name in the text, first if `app.opened` is false. Relay each line of `next`. Work on the box continues in the chat the app opened there; this chat stays on this computer.
+- `"ok": true`: say in a few lines the box's `name` and `size`, the account (`email`), what was copied (`project.remote_path`), and that the box bills while awake and pauses itself when idle. Give `links.add_ssh_host` as a Markdown link with the box's name in the text, first if `app.opened` is false. Relay each line of `next`. Work on the box continues in the chat the app opened there. End with one line: the Prized tools (pause, resize, sandboxes) work from a chat on This computer, not from the chat on the box.
 - `BOX_CHOICE_REQUIRED`: ask which box from `error.boxes`, or a new one, and stop. Then run the command again with the box's name, or with `--new`.
 - `AUTH`, or a sign-in that timed out: say so, and offer to run it again.
 - A refusal for money: say what the hint says is needed and link https://prized.dev/docs/billing. Never pick a plan or pay.

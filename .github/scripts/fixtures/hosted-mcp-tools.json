@@ -75,7 +75,7 @@
   {
    "name": "list_boxes",
    "title": "List boxes",
-   "description": "Use this when you need the person's Prized boxes (persistent cloud dev machines) or a box's exact name, with state and size. The box tools act only on boxes marked usable (the person's own). Read-only.",
+   "description": "Use this when you need the person's Prized boxes (persistent cloud dev machines) or a box's exact name, with state and size. The box tools act only on boxes marked usable: the person's own, or the boxes a key limited to some boxes was made for. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -124,7 +124,7 @@
         },
         "usable": {
          "type": "boolean",
-         "description": "Whether these tools act on it (a box you own)."
+         "description": "Whether these tools act on it: a box you own, or one this key is limited to."
         }
        },
        "required": [
@@ -147,7 +147,7 @@
   {
    "name": "create_box",
    "title": "Create a box (spends money)",
-   "description": "Use this when the person asks for a new Prized box, a persistent cloud Linux dev machine with sudo. It spends the workspace's money while it exists (compute while awake, disk while paused), so ask first unless the person asked. Never a GPU box.",
+   "description": "Use this when the person asks for a new Prized box, a persistent cloud Linux dev machine with sudo. It spends the workspace's money while it exists (compute while awake, disk while paused), so ask first unless the person asked for a box, or for work that needs one when they have none. Never a GPU box.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -264,7 +264,7 @@
   {
    "name": "resume_box",
    "title": "Resume a box (spends money)",
-   "description": "Use this when the person wants a paused box awake, such as before read_box_file or write_box_file, which do not wake it (run_on_box does). It spends the workspace's money: the box bills while awake, so ask first unless the person asked to wake it (a request for a file is not one).",
+   "description": "Use this when a paused box must be awake for what the person asked, such as a file to read or write (read_box_file and write_box_file do not wake it; run_on_box does). It spends the workspace's money while the box is awake, so ask first unless the person asked for work on it (a file or a command counts).",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -404,7 +404,7 @@
   {
    "name": "run_on_box",
    "title": "Run a command on a box",
-   "description": "Use this when the person wants a shell command run on one of their boxes. On a paused box it wakes the box first, which spends the workspace's money, so ask before running on a paused box. The command can change files and reach the internet: run only what the person asked for. It waits up to wait_seconds (default 30, at most 40); a command still going answers a process id: follow it with get_box_process, never run it again.",
+   "description": "Use this when the person wants a shell command run on one of their boxes. On a paused box it wakes the box first, which spends the workspace's money; the person asking for the command is their yes. The command can change files and reach the internet: run only what the person asked for. It waits up to wait_seconds (default 30, at most 40); a command still going answers a process id: follow it with get_box_process, never run it again.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -538,7 +538,7 @@
   {
    "name": "get_box_process",
    "title": "Check a command on a box",
-   "description": "Use this when run_on_box answered that a command is still running: it waits up to wait_seconds (default 20, at most 40), then answers its status and the end of its output; call it again while it runs. It never runs anything and does not wake a paused box.",
+   "description": "Use this when run_on_box answered that a command is still running: it waits up to wait_seconds (default 20, at most 40), then answers its status and the end of its output; call it again while it runs. It never runs anything and does not wake a paused box. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1175,7 +1175,7 @@
    "annotations": {
     "title": "Set a box's auto-pause",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": false
    },
@@ -2330,7 +2330,7 @@
   {
    "name": "list_shared_ports",
    "title": "List shared ports",
-   "description": "Use this when the person asks which ports of their boxes are shared as links, and with whom. A link anyone may open is listed without its address, which carries a secret. Read-only.",
+   "description": "Use this when the person asks which ports of their boxes are shared as links, and with whom. A link for anyone who has its address is listed without that address, which carries a secret; a public link's address is shown. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2425,7 +2425,7 @@
   {
    "name": "share_box_port",
    "title": "Share a box's port with the workspace",
-   "description": "Use this when the person wants a web app on one of their boxes opened in a browser by themselves or their teammates. Only signed-in members of the workspace who can see the box can open the link, never anyone outside it; opening it wakes a paused box. It lasts until unshare_box_port.",
+   "description": "Use this when the person wants a web app on one of their boxes opened in a browser by themselves or their teammates. Only signed-in members of the workspace who can see the box can open the link, never anyone outside it; opening it wakes a paused box, which then bills. It lasts until unshare_box_port.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2453,7 +2453,7 @@
    "annotations": {
     "title": "Share a box's port with the workspace",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": false
    },
@@ -2970,7 +2970,7 @@
   {
    "name": "run_in_sandbox",
    "title": "Run a command in a sandbox",
-   "description": "Use this when you need a shell command run in one of your sandboxes. A paused sandbox is resumed first, which spends the workspace's money, so ask before running in a paused sandbox. The command can change files and reach the internet. It is killed after 40 s at most: run longer work in the background with its output in a file.",
+   "description": "Use this when you need a shell command run in one of your sandboxes. A paused sandbox is resumed first, which spends the workspace's money: ask first unless the person asked for this work. The command can change files and reach the internet. It is killed after 40 s at most: run longer work in the background with its output in a file.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3376,7 +3376,7 @@
   {
    "name": "pause_sandbox",
    "title": "Pause a sandbox",
-   "description": "Use this when one of your sandboxes should be kept but is not needed for a while: it pauses with its memory, files and processes kept, and only its storage bills until it is resumed.",
+   "description": "Use this when one of your sandboxes should be kept but is not needed for a while: it pauses with its memory, files and processes kept, and only its storage bills until it is resumed. If it has an auto-delete time (get_sandbox), it is deleted that long after it pauses unless resumed.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3395,7 +3395,7 @@
    "annotations": {
     "title": "Pause a sandbox",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": false
    },
@@ -3880,7 +3880,7 @@
    "annotations": {
     "title": "Extend a sandbox's run time",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": false,
     "openWorldHint": false
    },
@@ -4014,7 +4014,7 @@
    "annotations": {
     "title": "Keep a sandbox running",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": false
    },
@@ -4147,7 +4147,7 @@
   {
    "name": "open_sandbox_port",
    "title": "Make a sandbox port public",
-   "description": "Use this when the person wants a port of one of their sandboxes public: anyone on the internet with the link reaches it without signing in, until it expires (7 days by default) or close_sandbox_port. Ask first. Only the owner of a paid workspace can, with at most 10 public ports and links at once. A port already public keeps its expiry.",
+   "description": "Use this when the person wants a port of one of their sandboxes public: anyone on the internet with the link reaches it without signing in, until it expires (7 days by default) or close_sandbox_port. Call it only when the person asked for a public link. Only the owner of a paid workspace can, with at most 10 public ports and links at once. A port already public keeps its expiry.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4179,7 +4179,7 @@
    "annotations": {
     "title": "Make a sandbox port public",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": true
    },
@@ -4275,7 +4275,7 @@
    "annotations": {
     "title": "Make a sandbox port private",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": false
    },
@@ -4870,7 +4870,7 @@
    "annotations": {
     "title": "Attach a secret to a box",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
     "openWorldHint": false
    },
@@ -5045,9 +5045,9 @@
    "annotations": {
     "title": "Approve a Prized CLI sign-in",
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": true,
-    "openWorldHint": false
+    "openWorldHint": true
    },
    "_meta": {
     "securitySchemes": [

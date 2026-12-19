@@ -15,7 +15,7 @@ Setting up asks no question: asking to set up Prized is asking for a working box
    - anywhere else: `create_box` with a short name you pick, at the default size.
    Say in one sentence what you did, and that the box bills while awake and pauses itself when idle.
 3. With boxes: say in a few lines the account (its `email`, and the workspace that `nickname` names) and each box with its name, size and state. Change nothing.
-4. End with two things to try, written as prompts they can send, picked from what they have: such as "Run uname -a on my Prized box <name>", "Clone <a repo> on my Prized box and run its tests", or "Run a Python script in a Prized sandbox". Nothing else: no tour, no list of rules.
+4. End with two things to try, written as prompts they can send, picked from what they have: such as "Run uname -a on my Prized box <name>", "Clone <a repo> on my Prized box and run its tests", or "Run a Python script in a Prized sandbox". Nothing else: no tour, no list of rules. When the connect command made the box, the last line says that the Prized tools (pause, resize, sandboxes) work from a chat on This computer, not from the chat on the box.
 
 Never ask for a password, a sign-in code or an API key in the chat.
 

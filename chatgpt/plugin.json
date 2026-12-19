@@ -105,7 +105,7 @@
             }
           ]
         },
-        "demo_recording_url": "TODO: the reviewer-accessible demo video URL (ENG-2524 phase 5)",
+        "demo_recording_url": "https://prized.dev/site/chatgpt-plugin-review.mp4",
         "commerce": false,
         "commerce_description": "Prized sells nothing in ChatGPT: no purchases, payments or checkout."
       },

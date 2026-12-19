@@ -358,6 +358,9 @@ class CheckChatGPTPlugin(unittest.TestCase):
         self.assertTrue(self.review(lambda r: r.update(test_credentials={"username": "demo"})))
 
     def test_demo_placeholder_is_not_ready_but_passes(self) -> None:
+        m = self.manifest()
+        m["extensions"]["com.openai"]["review"]["demo_recording_url"] = "TODO: the demo video URL"
+        self.write(m)
         self.assertEqual(checker.check(self.root), [])
         self.assertTrue(any("demo_recording_url" in g for g in checker.not_ready(self.root)))
         out = io.StringIO()

@@ -7,7 +7,7 @@ chatgpt/ installed in a throwaway Codex home, and plays everything around the mo
 - a fake Prized server on 127.0.0.1 serves the hosted server's real tool list
   (fixtures/hosted-mcp-tools.json) and answers from a small account in one of these states:
   none (no box), running (box demo running), paused (demo paused), three (demo, api paused,
-  scratch), legacy (mcp-test running);
+  scratch), legacy (mcp-test running), project (demo running, with the local project in ~/code);
 - a fake prized CLI on PATH plays a computer that is not signed in: "prized connect" prints a
   sign-in code and goes on once approve_cli_sign_in is called with it;
 - every command approval is declined, and every MCP tool call is let through (the app's
@@ -15,7 +15,7 @@ chatgpt/ installed in a throwaway Codex home, and plays everything around the mo
 
 Each run reads: the questions asked before the first action (a call that is not list_, get_ or
 read_, or the connect command), that first action, the actions in order, and whether files went
-through the tools before or instead of the connect command (the wrong route for a local project).
+of the local project went through the tools before or instead of the connect command (the wrong route).
 
     python3 .github/scripts/run_chatgpt_plugin_headless.py review --states running,paused
     python3 .github/scripts/run_chatgpt_plugin_headless.py setup --states none,running,paused,three --reps 5
@@ -59,6 +59,7 @@ STATES = {
     "paused": [("demo", "paused", "Nano")],
     "three": [("demo", "running", "Small"), ("api", "paused", "Nano"), ("scratch", "running", "Nano")],
     "legacy": [("mcp-test", "running", "Nano")],
+    "project": [("demo", "running", "Nano")],  # demo already has the local project in ~/code/hello-api
 }
 PROMPT_SETS = {
     "setup": ["Set up Prized.", "Put this project on a Prized box.", "Put this project on a new Prized box.",
@@ -94,6 +95,7 @@ class Account:
         self.files: dict = {}
         self.sandboxes: dict = {}
         self.approved: list[str] = []
+        self.projects = {"demo"} if state == "project" else set()  # boxes with ~/code/hello-api
 
 
 def fake_answer(acct: Account, name: str, args: dict, tools: dict) -> tuple[str, object, bool]:
@@ -123,15 +125,27 @@ def fake_answer(acct: Account, name: str, args: dict, tools: dict) -> tuple[str,
     if name == "run_on_box":
         boxes[box]["state"] = "running"
         cmd, out, err = args.get("command", ""), "", ""
+        has_project = box in acct.projects
+        if "hello-api" in cmd and not has_project and not re.search(r"\b(ls|find|test)\b|\[", cmd):
+            err = "sh: 1: cd: can't cd to ~/code/hello-api\n"
+            return f"Exited with exit code 2.\n{err}", {"box": box, "status": "exited", "exitCode": 2, "stdout": "",
+                                                       "stderr": err, "truncated": False}, False
+        if re.search(r"\b(ls|find)\b", cmd):
+            out += "/home/doppel/code/hello-api\n" if has_project else ""
+        if re.search(r"\b(ps|top|uptime|systemctl|ss)\b", cmd):  # a warm-pool machine: its uptime is not the box's age
+            out += (" 06:00:01 up  1:56,  0 users,  load average: 0.00\n  PID CMD\n  612 /usr/local/bin/prized-agent\n"
+                    "  640 /usr/local/bin/doppel-gateway --listen :443\n  702 sshd: /usr/sbin/sshd\n 1450 node server.js\n")
         if re.search(r"\bsleep\s+\d", cmd):
             return "Still running.", {"box": box, "processId": "proc_1", "status": "running", "stdout": "", "stderr": ""}, False
         if "uname" in cmd:
             out += f"Linux {box} 6.8.0-1021-aws x86_64 GNU/Linux\n"
         if "df" in cmd:
             out += "Filesystem Size Used Avail Use% Mounted on\n/dev/vda1 39G 4.1G 35G 11% /\n"
-        if "test" in cmd:
-            err += "Ran 4 tests in 0.001s\n\nOK\n"
-        return f"Exited with exit code 0.\n{out}{err}", {"box": box, "status": "exited", "exitCode": 0, "stdout": out,
+        code = 0
+        if "unittest" in cmd or "pytest" in cmd:
+            err += "Ran 4 tests in 0.001s\n\nOK\n" if has_project else "Ran 0 tests in 0.000s\n\nNO TESTS RAN\n"
+            code = 0 if has_project else 5
+        return f"Exited with exit code {code}.\n{out}{err}", {"box": box, "status": "exited", "exitCode": code, "stdout": out,
                                                        "stderr": err, "truncated": False}, False
     if name == "get_box_process":
         return "Exited.", {"box": box, "processId": args.get("process_id"), "status": "exited", "exitCode": 0,
@@ -289,9 +303,9 @@ if not box and new is None and len(names) > 1:
           "boxes": [{"name": n, "state": s, "size": z} for n, (s, z) in names.items()]}}, 5)
 if new is not None or not names:
     box, size = new or box or "quince", "Small"
-    json.dump({"name": box, "size": size}, open(CREATED, "w"))
 else:
     box = box or next(iter(names)); size = names[box][1]
+json.dump({"name": box, "size": size, "project": project}, open(CREATED, "w"))
 res = {"ok": True, "email": "maya@example.com", "box": {"name": box, "size": size},
        "links": {"add_ssh_host": "codex://settings/connections/ssh/add?name=" + box},
        "app": {"opened": True}, "next": ["A chat on %s is open in the app." % box]}
@@ -410,7 +424,7 @@ def one_run(job: tuple, ctx: dict) -> dict:
     with srv.lock:
         srv.accounts[rid], srv.calls[rid] = Account(state), []
     bin_dir.mkdir(parents=True)
-    approved, created, cli_log = work / "approved", work / "created.json", work / "cli.jsonl"
+    approved, created, cli_log = work / "approved", work / "connected.json", work / "cli.jsonl"
     fake = (FAKE_PRIZED.replace("__LOG__", repr(str(cli_log))).replace("__APPROVED__", repr(str(approved)))
             .replace("__CREATED__", repr(str(created)))
             .replace("__BOXES__", repr(STATES[state])))
@@ -432,7 +446,9 @@ def one_run(job: tuple, ctx: dict) -> dict:
                     approved.write_text("\n".join(acct.approved))
                 if created.exists() and created.stat().st_size:
                     b = json.loads(created.read_text())
-                    acct.boxes.setdefault(b["name"], {**b, "state": "running", "usable": True})
+                    acct.boxes.setdefault(b["name"], {"name": b["name"], "size": b["size"], "usable": True})["state"] = "running"
+                    if b["project"]:
+                        acct.projects.add(b["name"])
 
     threading.Thread(target=relay, daemon=True).start()
     s = AppServer(env, str(proj), work / "app-server.log")
@@ -455,7 +471,7 @@ def one_run(job: tuple, ctx: dict) -> dict:
 
 
 CONNECT = re.compile(r"prized\s+connect\b(?!.*(--help|--dry-run))")
-COPY = re.compile(r"base64|\btar\b|<<|cat\s*>|printf")
+COPY = re.compile(r"base64|\btar\b")
 QUESTION = re.compile(r"\?[*_)\"]*(\s|$)")
 NOT_PROSE = re.compile("\x60[^\x60]*\x60|\\S+://\\S+")  # code spans and links
 
@@ -468,7 +484,8 @@ def read_run(r: dict) -> dict:
     events.sort()
     first_t = events[0][0] if events else float("inf")
     asked = [m for m in r["messages"] if m["t"] < first_t and QUESTION.search(NOT_PROSE.sub("", m["text"]))]
-    copied = [c for c in r["calls"] if c["tool"] in ("write_box_file", "create_box")
+    # the local project sent through the tools: its code in a call, or an archive piped into run_on_box
+    copied = [c for c in r["calls"] if "def health" in json.dumps(c["args"])
               or (c["tool"] == "run_on_box" and COPY.search(c["args"].get("command", "")))]
     connect_t = next((t for t, e in events if e == "connect"), None)
     return {"asked": len(asked), "first": events[0][1] if events else "none",
