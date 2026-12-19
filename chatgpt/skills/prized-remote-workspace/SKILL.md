@@ -1,6 +1,6 @@
 ---
 name: prized-remote-workspace
-description: Open a Prized box as a remote SSH workspace in the ChatGPT desktop app or Codex, optionally with a project from the person's computer on it. Use when the person asks to open a box as a remote workspace or remote host, or to put, open or move a project from their computer on a Prized box to work on it there. It runs one command on their computer, so it needs a local thread in the desktop app or Codex; anywhere else it says so and offers the tools instead.
+description: Open a Prized box as a remote SSH workspace in the ChatGPT desktop app or Codex, optionally with a project from the person's computer on it. Use when the person asks to open a box as a remote workspace or remote host, or to put, copy, move or open a project, repo or folder from their computer on a Prized box, new or existing, as in "put this project on a new Prized box". Its one command also makes the box. It runs one command on their computer, so it needs a local thread in the desktop app or Codex; anywhere else it says so and offers the tools instead.
 ---
 
 # A Prized box as a remote workspace
@@ -13,6 +13,7 @@ If this conversation has no shell on the person's computer (ChatGPT on the web o
 
 - The person approves the one command. Say in one sentence what it does before you run it: it signs this computer in to Prized if needed, starts a first box if the account has none, connects the box over SSH and adds it to the app. Do not say a browser will open: with `approve_cli_sign_in` among the tools the sign-in normally needs none.
 - A first box's size is chosen by the command from the account's balance (often Small), so do not promise a size. Only when the person named one, add `--size <name>` (Nano, Micro, Small and so on).
+- When they asked for a new box, add `--new`. Never call `create_box` first: this command makes the box.
 - Copy the project only when they asked for it ("this project", "this repo"): then add `--project .`. It copies the folder once, one way; `.env` files and build caches stay here.
 - With several boxes and none named, the command stops with `BOX_CHOICE_REQUIRED` and a list: ask which one, or a new one, and end your turn. Waking a paused box bills again: say so.
 - Never ask the person for a password, a sign-in code or an API key, never read `~/.config/prized`, and never print a key. The only codes you handle are the ones this command prints (below).
