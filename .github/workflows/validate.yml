@@ -35,8 +35,10 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts
 
       # chatgpt/ is the separate ChatGPT and Codex plugin: OpenAI's documented package rules, offline.
-      - name: ChatGPT and Codex plugin
-        run: python3 .github/scripts/check_chatgpt_plugin.py chatgpt
+      - name: ChatGPT and Codex plugin, and its upload ZIP
+        run: |
+          python3 .github/scripts/build_chatgpt_plugin.py chatgpt "$RUNNER_TEMP/prized-chatgpt.zip"
+          python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip "$RUNNER_TEMP/prized-chatgpt.zip"
 
       - name: Claude Code marketplace and plugin
         run: |
