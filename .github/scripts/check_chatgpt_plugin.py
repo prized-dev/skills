@@ -23,7 +23,7 @@ portal, must carry a complete extensions["com.openai"].auth.
 It also enforces rules of our own: the package names Codex, never Claude
 (this edition is for OpenAI's directory); nothing in it quotes a price, and
 the listing says nothing of plans, trials or credit; every tool a skill or a
-review case names is one the hosted server publishes (TOOLS); and the package
+review case names is one the hosted server publishes (fixtures/hosted-mcp-tools.json); and the package
 keeps out what the Claude plugin keeps out (.github/scripts/test_plugin.py):
 scripts and other non-text files, a download piped into a shell, and an API
 key read from the environment.
@@ -53,27 +53,10 @@ import build_chatgpt_plugin as build
 
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
-# The hosted server's tools: a published contract (docs/plans/hosted-mcp.md in prized-dev/doppel).
-TOOLS = frozenset({
-    "get_profile", "list_boxes", "create_box", "resume_box", "pause_box", "run_on_box", "get_box_process",
-    "stop_box_process", "read_box_file", "write_box_file", "list_sandboxes", "create_sandbox", "run_in_sandbox",
-    "read_sandbox_file", "write_sandbox_file", "fork_sandbox", "pause_sandbox", "resume_sandbox", "delete_sandbox",
-    # Managing a box (doppel #3030).
-    "get_box", "rename_box", "set_box_auto_pause", "resize_box", "grow_box_disk", "move_box", "fork_box",
-    "rebuild_box", "delete_box", "get_operation", "get_box_metrics",
-    # The rest of sandboxes (doppel #3032).
-    "get_sandbox", "list_sandbox_templates", "extend_sandbox", "set_sandbox_timeout", "keep_sandbox_running",
-    "get_sandbox_port", "open_sandbox_port", "close_sandbox_port",
-    # Around a box (doppel #3033).
-    "list_snapshots", "create_snapshot", "restore_snapshot", "delete_snapshot", "list_shared_ports",
-    "share_box_port", "unshare_box_port", "list_environments", "upgrade_box_environment",
-    # Reading the workspace and its secrets' names (doppel #3041).
-    "get_workspace", "list_members", "list_workspace_activity", "get_workspace_policies", "list_secrets",
-    # Attaching an existing secret to the person's own box (doppel #3048; an opt-in permission).
-    "attach_secret_to_box", "detach_secret_from_box",
-    # The CLI's sign-in, approved from the connection (doppel #3034, #3049; behind a flag).
-    "approve_cli_sign_in",
-})
+# The hosted server's tools, a published contract: the names in its tool list as of the last refresh
+# (prized-dev/doppel controlplane/core/src/mcp/; how to refresh it: run_chatgpt_plugin_headless.py).
+TOOLS = frozenset(t["name"] for t in json.loads(
+    (Path(__file__).resolve().parent / "fixtures" / "hosted-mcp-tools.json").read_text(encoding="utf-8"))["tools"])
 # A backticked name in a skill that reads as one of those tools.
 TOOL_LIKE = re.compile(r"`([a-z]+(?:_[a-z]+)*_(?:box|boxes|sandbox|sandboxes|file|process|profile))`")
 # OAuth fields of a remote server's extensions["com.openai"].auth (Package your plugin, OAuth configuration reference).
@@ -109,7 +92,6 @@ LISTING_COMMERCE = re.compile(r"\b(pric(e|es|ed|ing)|plans?|subscri\w*|trials?|c
 COMPARISON = re.compile(r"\b(better|faster|cheaper|easier|safer) than\b|\bvs\b\.?|\bversus\b|\bcompared (to|with)\b"
                         r"|\balternative to\b|\bunlike\b", re.I)
 FORBIDDEN_FILES = (".app.json", ".mcp.json", "hooks", ".claude-plugin", ".codex-plugin")
-IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg")
 # Text and images only: no scripts or programs in the package.
 ACCEPTED = (".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp")
 # A download piped into a shell. The one a skill may run, on the user's approval, is Prized's own
@@ -167,18 +149,12 @@ def check_image(root: Path, field: str, rel: object, problems: list[str]) -> Non
     if root.resolve() not in path.parents or not path.is_file():
         problems.append(f"{field}: {rel} is not a file inside the plugin")
         return
-    if not rel.lower().endswith(IMAGE_EXT):
-        problems.append(f"{field}: {rel} must be PNG, JPEG, WebP or SVG")
-        return
     data = path.read_bytes()
     if len(data) > 5 * 1024 * 1024:
         problems.append(f"{field}: {rel} is over 5 MiB")
-    if not rel.lower().endswith(".png"):
-        problems.append(f"{field}: {rel}: this check verifies PNG icons only; use a square PNG")
-        return
-    size = png_size(data)
+    size = png_size(data) if rel.lower().endswith(".png") else None
     if size is None:
-        problems.append(f"{field}: {rel} is not a PNG")
+        problems.append(f"{field}: {rel} must be a square PNG")
         return
     w, h = size
     if w != h:
@@ -224,7 +200,7 @@ def read_agent_yaml(lines: list[str]) -> dict[str, dict[str, object]] | str:
             - type: "mcp"
               value: "prized"
 
-    Top-level keys are mappings; their keys hold a scalar, or a list of scalars or of one-level mappings.
+    Top-level keys are mappings; their keys hold a scalar, or a list of one-level mappings.
     """
     sections: dict[str, dict[str, object]] = {}
     current: dict[str, object] | None = None
@@ -240,12 +216,10 @@ def read_agent_yaml(lines: list[str]) -> dict[str, dict[str, object]] | str:
         if indent == 4 and text.startswith("- ") and items is not None:
             entry = text[2:].strip()
             key, sep, value = entry.partition(":")
-            if sep and key.strip() and " " not in key.strip():
-                item = {key.strip(): unquote(value.strip())}
-                items.append(item)
-            else:
-                item = None
-                items.append(unquote(entry))
+            if not sep or not key.strip() or " " in key.strip():
+                return "this check reads plain `key: value` lines with two-space indentation only"
+            item = {key.strip(): unquote(value.strip())}
+            items.append(item)
             continue
         if indent == 6 and item is not None:
             key, sep, value = text.partition(":")

@@ -162,6 +162,18 @@ class CheckChatGPTPlugin(unittest.TestCase):
         agent.write_text('interface:\n  short_description: "Put a project on a cloud dev box"\n')
         self.assertTrue(any("interface.display_name" in p for p in checker.check(self.root)))
 
+    def test_skill_agent_list_of_scalars_rejected(self) -> None:
+        path = self.root / "skills" / "prized-boxes" / "agents" / "openai.yaml"
+        path.write_text(path.read_text().replace('    - type: "mcp"', '    - "prized"\n    - type: "mcp"'))
+        self.assertTrue(any("prized-boxes/agents/openai.yaml" in p for p in checker.check(self.root)))
+
+    def test_icon_must_be_a_png(self) -> None:
+        (self.root / "assets" / "icon.jpg").write_bytes((self.root / "assets" / "icon.png").read_bytes())
+        m = self.manifest()
+        m["extensions"]["com.openai"]["interface"]["logo"] = "./assets/icon.jpg"
+        self.write(m)
+        self.assertTrue(any("interface.logo" in p and "PNG" in p for p in checker.check(self.root)))
+
     def test_skill_agent_needs_interface(self) -> None:
         agent = self.root / "skills" / "prized-boxes" / "agents" / "openai.yaml"
         agent.write_text("policy:\n  allow_implicit_invocation: true\n")

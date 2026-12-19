@@ -1,0 +1,5108 @@
+{
+ "initialize": {
+  "protocolVersion": "2025-06-18",
+  "capabilities": {
+   "tools": {
+    "listChanged": true
+   }
+  },
+  "serverInfo": {
+   "name": "prized",
+   "title": "Prized",
+   "version": "1.0.0",
+   "websiteUrl": "https://prized.dev/docs/mcp"
+  },
+  "instructions": "Ask before spending the workspace's money unless the person asked. Never ask for passwords or API keys."
+ },
+ "tools": [
+  {
+   "name": "get_profile",
+   "title": "Get the connected Prized account",
+   "description": "Use this when you need the Prized account and workspace this connection acts as, such as to tell the person which account is connected. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get the connected Prized account",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": []
+     }
+    ],
+    "openai/toolInvocation/invoking": "Checking the account…",
+    "openai/toolInvocation/invoked": "Checked the account",
+    "openai/profile": true
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Opaque profile identifier, unique within this app and unchanged across token refresh, reconnection, and display-metadata changes. Never reassigned to another profile."
+     },
+     "name": {
+      "description": "Display name for the authenticated profile.",
+      "type": "string"
+     },
+     "email": {
+      "description": "Email address for display; not used as the profile identity.",
+      "type": "string"
+     },
+     "nickname": {
+      "description": "A useful label that helps users distinguish connected profiles.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_boxes",
+   "title": "List boxes",
+   "description": "Use this when you need the person's Prized boxes (persistent cloud dev machines) or a box's exact name, with state and size. The box tools act only on boxes marked usable (the person's own). Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List boxes",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing boxes…",
+    "openai/toolInvocation/invoked": "Listed boxes"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "boxes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "The box name, which the other box tools take."
+        },
+        "state": {
+         "type": "string",
+         "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+        },
+        "size": {
+         "type": "string",
+         "description": "Its size, such as Nano."
+        },
+        "usable": {
+         "type": "boolean",
+         "description": "Whether these tools act on it (a box you own)."
+        }
+       },
+       "required": [
+        "name",
+        "state",
+        "size",
+        "usable"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Newest first."
+     }
+    },
+    "required": [
+     "boxes"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "create_box",
+   "title": "Create a box (spends money)",
+   "description": "Use this when the person asks for a new Prized box, a persistent cloud Linux dev machine with sudo. It spends the workspace's money while it exists (compute while awake, disk while paused), so ask first unless the person asked. Never a GPU box.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "name": {
+      "description": "Lowercase letters, digits and hyphens. Default: Prized picks one.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$"
+     },
+     "size": {
+      "default": "nano",
+      "description": "vCPU/GB: nano 2/2 (default), micro 2/4, lite 2/8, flow 4/16, pro 8/32, max 16/64, ultra 32/128. Bigger costs more.",
+      "type": "string",
+      "enum": [
+       "nano",
+       "micro",
+       "lite",
+       "flow",
+       "pro",
+       "max",
+       "ultra"
+      ]
+     },
+     "auto_pause_minutes": {
+      "description": "Idle minutes before it pauses, 30 to 10,080. Default 120.",
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 10080
+     },
+     "region": {
+      "description": "Default us-west-2.",
+      "type": "string",
+      "enum": [
+       "us-west-2",
+       "us-west-1",
+       "us-east-1",
+       "us-east-2",
+       "eu-central-1"
+      ]
+     },
+     "environment": {
+      "description": "From list_environments. Default: the workspace's default; null: none.",
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Create a box (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Creating a box…",
+    "openai/toolInvocation/invoked": "Box created"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "True once it is running and takes commands."
+     },
+     "restricted": {
+      "type": "boolean",
+      "description": "True when the box is restricted for good: the workspace's credentials (secrets, keys, phone access) never reach it, because its environment is safe for third parties or the person is a contractor."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "ready",
+     "restricted"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "resume_box",
+   "title": "Resume a box (spends money)",
+   "description": "Use this when the person wants a paused box awake, such as before read_box_file or write_box_file, which do not wake it (run_on_box does). It spends the workspace's money: the box bills while awake, so ask first unless the person asked to wake it (a request for a file is not one).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Resume a box (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Waking the box…",
+    "openai/toolInvocation/invoked": "Box awake"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "True once it is running."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "ready"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "pause_box",
+   "title": "Pause a box",
+   "description": "Use this when the person is done with a box for now: compute billing stops (the disk still bills) and files are kept. Pausing a pro, max or ultra box ends its running programs (smaller sizes keep their memory), so check nothing the person needs is running.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Pause a box",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Pausing the box…",
+    "openai/toolInvocation/invoked": "Box paused"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "paused": {
+      "type": "boolean",
+      "description": "True once it is paused."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "paused"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "run_on_box",
+   "title": "Run a command on a box",
+   "description": "Use this when the person wants a shell command run on one of their boxes. On a paused box it wakes the box first, which spends the workspace's money, so ask before running on a paused box. The command can change files and reach the internet: run only what the person asked for. It waits up to wait_seconds (default 30, at most 40); a command still going answers a process id: follow it with get_box_process, never run it again.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 262144,
+      "description": "Shell command (sh -c, as the box user)."
+     },
+     "cwd": {
+      "description": "Working directory. Default: home.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+     },
+     "env": {
+      "description": "Extra environment variables, at most 32.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+       "type": "string",
+       "maxLength": 16384
+      }
+     },
+     "wait_seconds": {
+      "default": 30,
+      "description": "Seconds to wait, 0 to 40. Default 30.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40
+     }
+    },
+    "required": [
+     "box",
+     "command"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Run a command on a box",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Running on the box…",
+    "openai/toolInvocation/invoked": "Command ran"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box it runs on."
+     },
+     "processId": {
+      "description": "Pass this to get_box_process or stop_box_process; null when nothing started.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "exited",
+       "running",
+       "lost",
+       "not_started"
+      ],
+      "description": "exited: it ended (see exitCode). running: still going, read it again with get_box_process. lost: the box no longer knows it (it restarted). not_started: the box is still waking, so nothing ran yet."
+     },
+     "exitCode": {
+      "description": "The command's exit code once it exited; null while it runs.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "signal": {
+      "description": "The signal that ended it, if one did (such as TERM).",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stdout": {
+      "type": "string",
+      "description": "Its stdout so far, at most the last 20,000 characters."
+     },
+     "stderr": {
+      "type": "string",
+      "description": "Its stderr so far, cut the same way."
+     },
+     "truncated": {
+      "type": "boolean",
+      "description": "True when part of stdout or stderr was left out."
+     }
+    },
+    "required": [
+     "box",
+     "processId",
+     "status",
+     "exitCode",
+     "signal",
+     "stdout",
+     "stderr",
+     "truncated"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_box_process",
+   "title": "Check a command on a box",
+   "description": "Use this when run_on_box answered that a command is still running: it waits up to wait_seconds (default 20, at most 40), then answers its status and the end of its output; call it again while it runs. It never runs anything and does not wake a paused box.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "process_id": {
+      "type": "string",
+      "pattern": "^p_[0-9a-f]{12}$",
+      "description": "Process id from run_on_box."
+     },
+     "wait_seconds": {
+      "default": 20,
+      "description": "Seconds to wait, 0 to 40. Default 20.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40
+     }
+    },
+    "required": [
+     "box",
+     "process_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Check a command on a box",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Checking the command…",
+    "openai/toolInvocation/invoked": "Checked the command"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box it runs on."
+     },
+     "processId": {
+      "description": "Pass this to get_box_process or stop_box_process; null when nothing started.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "exited",
+       "running",
+       "lost",
+       "not_started"
+      ],
+      "description": "exited: it ended (see exitCode). running: still going, read it again with get_box_process. lost: the box no longer knows it (it restarted). not_started: the box is still waking, so nothing ran yet."
+     },
+     "exitCode": {
+      "description": "The command's exit code once it exited; null while it runs.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "signal": {
+      "description": "The signal that ended it, if one did (such as TERM).",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stdout": {
+      "type": "string",
+      "description": "Its stdout so far, at most the last 20,000 characters."
+     },
+     "stderr": {
+      "type": "string",
+      "description": "Its stderr so far, cut the same way."
+     },
+     "truncated": {
+      "type": "boolean",
+      "description": "True when part of stdout or stderr was left out."
+     }
+    },
+    "required": [
+     "box",
+     "processId",
+     "status",
+     "exitCode",
+     "signal",
+     "stdout",
+     "stderr",
+     "truncated"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "stop_box_process",
+   "title": "Stop a command on a box",
+   "description": "Use this when the person wants a command that run_on_box started stopped: it sends TERM, then KILL, to the command and everything it started, cutting its work short. It does not wake a paused box.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "process_id": {
+      "type": "string",
+      "pattern": "^p_[0-9a-f]{12}$",
+      "description": "Process id from run_on_box."
+     }
+    },
+    "required": [
+     "box",
+     "process_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Stop a command on a box",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Stopping the command…",
+    "openai/toolInvocation/invoked": "Command stopped"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "processId": {
+      "type": "string",
+      "description": "The process."
+     },
+     "wasRunning": {
+      "type": "boolean",
+      "description": "False when it had already ended."
+     }
+    },
+    "required": [
+     "box",
+     "processId",
+     "wasRunning"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "read_box_file",
+   "title": "Read a file from a box",
+   "description": "Use this when you need a file from one of the person's boxes, up to 1 MiB: text in pages of 40,000 characters, images as images, other binary files with encoding base64. It does not wake a paused box (resume_box first). Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Relative to home, ~/..., or absolute."
+     },
+     "encoding": {
+      "default": "text",
+      "description": "base64 for a binary file.",
+      "type": "string",
+      "enum": [
+       "text",
+       "base64"
+      ]
+     },
+     "offset": {
+      "default": 0,
+      "description": "Character to read from, as the last answer gave.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1048576
+     }
+    },
+    "required": [
+     "box",
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Read a file from a box",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the file…",
+    "openai/toolInvocation/invoked": "Read the file"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "path": {
+      "type": "string",
+      "description": "The real path read."
+     },
+     "size": {
+      "type": "number",
+      "description": "The file size in bytes."
+     },
+     "encoding": {
+      "type": "string",
+      "enum": [
+       "text",
+       "base64",
+       "image"
+      ],
+      "description": "text, base64 (when asked for), or image (sent as an image)."
+     },
+     "content": {
+      "description": "The text (this page of it) or the base64; absent for an image.",
+      "type": "string"
+     },
+     "nextOffset": {
+      "description": "For text: the offset to read on from, or null at the end of the file.",
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "box",
+     "path",
+     "size",
+     "encoding",
+     "nextOffset"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "write_box_file",
+   "title": "Write a file on a box",
+   "description": "Use this when the person wants a file created or replaced on one of their boxes. It overwrites an existing file whole (its old content is lost) and creates parent directories; up to 1 MiB. It does not wake a paused box (resume_box first).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Relative to home, ~/..., or absolute."
+     },
+     "content": {
+      "type": "string",
+      "maxLength": 2097152,
+      "description": "Text, or base64 with encoding base64."
+     },
+     "encoding": {
+      "default": "utf8",
+      "description": "base64 for binary content.",
+      "type": "string",
+      "enum": [
+       "utf8",
+       "base64"
+      ]
+     }
+    },
+    "required": [
+     "box",
+     "path",
+     "content"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Write a file on a box",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Writing the file…",
+    "openai/toolInvocation/invoked": "Wrote the file"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "path": {
+      "type": "string",
+      "description": "The real path written."
+     },
+     "size": {
+      "type": "number",
+      "description": "Bytes written."
+     }
+    },
+    "required": [
+     "box",
+     "path",
+     "size"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_box",
+   "title": "Get a box",
+   "description": "Use this when you need one of the person's boxes in detail: state, size, region, disk, auto-pause, any change under way, and whether a box that lost its machine can be rebuilt. It does not wake the box. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get a box",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the box…",
+    "openai/toolInvocation/invoked": "Read the box"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "region": {
+      "description": "Where it runs, such as us-west-2.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "movingTo": {
+      "description": "The region a move under way takes it to; null when it is not moving.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "storage": {
+      "type": "string",
+      "enum": [
+       "disk",
+       "infinite storage"
+      ],
+      "description": "Where it keeps its files: its own disk, or infinite storage (no disk size)."
+     },
+     "diskGb": {
+      "description": "Its disk in GB; null on infinite storage or while unknown.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "diskGrowingToGb": {
+      "description": "The size a disk grow under way takes it to; null when none is.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "autoPauseMinutes": {
+      "description": "It pauses itself after this many idle minutes; null: it never pauses by itself.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "pausesAt": {
+      "description": "A pause deadline set on it (ISO 8601, UTC), or null.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "inProgress": {
+      "description": "What Prized is doing to it right now (changing size, moving, growing its disk), or null.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "rebuild": {
+      "description": "For a box whose machine was lost with its files kept: what happened, and whether rebuild_box can bring it back. Null for every other box.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "region",
+     "movingTo",
+     "storage",
+     "diskGb",
+     "diskGrowingToGb",
+     "autoPauseMinutes",
+     "pausesAt",
+     "inProgress",
+     "rebuild"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "rename_box",
+   "title": "Rename a box",
+   "description": "Use this when the person wants one of their boxes renamed. The box keeps running and nothing on it changes; computers connected under the old name follow it, and the old name becomes free for another box.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "new_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$",
+      "description": "Lowercase letters, digits and hyphens."
+     }
+    },
+    "required": [
+     "box",
+     "new_name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Rename a box",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Renaming the box…",
+    "openai/toolInvocation/invoked": "Box renamed"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "previousName": {
+      "type": "string",
+      "description": "The name it had."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "previousName"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "set_box_auto_pause",
+   "title": "Set a box's auto-pause",
+   "description": "Use this when the person wants one of their boxes to pause itself sooner, later or never when idle. A longer window or never (null) lets the box bill longer, which spends the workspace's money, so ask first unless the person asked. A workspace rule may refuse a longer window.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "idle_minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 30,
+        "maximum": 10080
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Idle minutes, 30 to 10,080; null: never."
+     }
+    },
+    "required": [
+     "box",
+     "idle_minutes"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Set a box's auto-pause",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Setting auto-pause…",
+    "openai/toolInvocation/invoked": "Auto-pause set"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "autoPauseMinutes": {
+      "description": "The window it now has; null: it never pauses by itself.",
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "autoPauseMinutes"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "resize_box",
+   "title": "Resize a box (spends money)",
+   "description": "Use this when the person wants one of their boxes to have more or less CPU and memory. It restarts a running box, which ends its running programs: check nothing the person needs is running. A bigger size spends more of the workspace's money, so ask first unless the person asked. Never a GPU size; a disk never shrinks.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "size": {
+      "type": "string",
+      "enum": [
+       "nano",
+       "micro",
+       "lite",
+       "flow",
+       "pro",
+       "max",
+       "ultra"
+      ],
+      "description": "vCPU/GB: nano 2/2, micro 2/4, lite 2/8, flow 4/16, pro 8/32, max 16/64, ultra 32/128."
+     }
+    },
+    "required": [
+     "box",
+     "size"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Resize a box (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Resizing the box…",
+    "openai/toolInvocation/invoked": "Resize started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "grow_box_disk",
+   "title": "Grow a box's disk (spends money)",
+   "description": "Use this when the person wants more disk on one of their boxes. The added space spends the workspace's money for as long as the box exists and can never be removed, so ask first unless the person asked. The box keeps running. Not for a box on infinite storage; at most 3 grows a day.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "disk_gb": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16384,
+      "description": "New total size in GB, bigger than now."
+     }
+    },
+    "required": [
+     "box",
+     "disk_gb"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Grow a box's disk (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Growing the disk…",
+    "openai/toolInvocation/invoked": "Disk grow started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "diskGb": {
+      "description": "The disk it has now.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "diskGrowingToGb": {
+      "type": "number",
+      "description": "The size it is growing to."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "diskGb",
+     "diskGrowingToGb"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "move_box",
+   "title": "Move a box to another region",
+   "description": "Use this when the person wants one of their boxes in another region. The box goes offline for a few minutes, then starts there with its name, files and settings; its public IP address changes.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "region": {
+      "type": "string",
+      "enum": [
+       "us-west-2",
+       "us-west-1",
+       "us-east-1",
+       "us-east-2",
+       "eu-central-1"
+      ],
+      "description": "The new region."
+     }
+    },
+    "required": [
+     "box",
+     "region"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Move a box to another region",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Moving the box…",
+    "openai/toolInvocation/invoked": "Move started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "region": {
+      "description": "Where it runs until the move is done.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "movingTo": {
+      "type": "string",
+      "description": "Where it is going."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "region",
+     "movingTo"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "fork_box",
+   "title": "Fork a box (spends money)",
+   "description": "Use this when the person wants a copy of one of their boxes as a new, independent box. The new box spends the workspace's money like any box, so ask first unless the person asked. The source keeps running; files written in its last minute may be missing (run sync first).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "name": {
+      "description": "New box name. Default: Prized picks one.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$"
+     },
+     "size": {
+      "description": "One that holds the disk. Default: the source box's.",
+      "type": "string",
+      "enum": [
+       "nano",
+       "micro",
+       "lite",
+       "flow",
+       "pro",
+       "max",
+       "ultra"
+      ]
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Fork a box (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Forking the box…",
+    "openai/toolInvocation/invoked": "Fork started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "from": {
+      "type": "string",
+      "description": "The box it is a copy of."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "from"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "rebuild_box",
+   "title": "Rebuild a box (spends money)",
+   "description": "Use this when get_box says a box lost its machine and rebuild_box can bring it back with its kept files. It starts a new machine, which spends the workspace's money, so ask first unless the person asked. Programs and files that were only on the old machine are gone.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Rebuild a box (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Rebuilding the box…",
+    "openai/toolInvocation/invoked": "Rebuild started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "delete_box",
+   "title": "Delete a box",
+   "description": "Use this when the person explicitly asks to delete one of their boxes, and only then; confirm the box's name with them first, since these tools cannot undo it. It deletes the machine and its disk with every file and program on it, and its shared port links. Its snapshots are kept, and these tools can then no longer list or delete them: delete those first if they should go too.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Delete a box",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Deleting the box…",
+    "openai/toolInvocation/invoked": "Box deleted"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box being deleted."
+     },
+     "operationId": {
+      "type": "string",
+      "description": "Pass this to get_operation to see when the delete is done."
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "processing",
+       "completed",
+       "failed"
+      ],
+      "description": "pending or processing while it runs, then completed (or, rarely, failed)."
+     }
+    },
+    "required": [
+     "name",
+     "operationId",
+     "status"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_operation",
+   "title": "Check a delete",
+   "description": "Use this when delete_box or delete_snapshot answered an operation id, to see whether that delete is pending, processing, completed or failed. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "operation_id": {
+      "type": "string",
+      "pattern": "^dop_[0-9a-f]{16}$",
+      "description": "Operation id from the delete."
+     }
+    },
+    "required": [
+     "operation_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Check a delete",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Checking the delete…",
+    "openai/toolInvocation/invoked": "Checked the delete"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "operationId": {
+      "type": "string",
+      "description": "The operation."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "box_delete",
+       "snapshot_delete"
+      ],
+      "description": "What it deletes."
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "processing",
+       "completed",
+       "failed"
+      ],
+      "description": "pending, processing, completed or failed."
+     }
+    },
+    "required": [
+     "operationId",
+     "kind",
+     "status"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_box_metrics",
+   "title": "Read a box's CPU, memory and disk use",
+   "description": "Use this when the person asks how busy one of their boxes is or how full its disk is: average and peak CPU and memory, network traffic and filesystem use. It does not wake the box. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "hours": {
+      "default": 1,
+      "description": "Hours back, 1 to 720. Default 1.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 720
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Read a box's CPU, memory and disk use",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the metrics…",
+    "openai/toolInvocation/invoked": "Read the metrics"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "hours": {
+      "type": "number",
+      "description": "The window read, in hours back from now."
+     },
+     "readings": {
+      "type": "number",
+      "description": "How many readings the window holds; 0 when the box was paused or reported nothing."
+     },
+     "cpuPercent": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "average": {
+          "type": "number"
+         },
+         "peak": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "average",
+         "peak"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "CPU use across all its cores, percent."
+     },
+     "memoryGb": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "average": {
+          "type": "number"
+         },
+         "peak": {
+          "type": "number"
+         },
+         "total": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "average",
+         "peak",
+         "total"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Memory in use, and its total, in GB."
+     },
+     "networkMbps": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "in": {
+          "type": "number"
+         },
+         "out": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "in",
+         "out"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Average network traffic in megabits per second (the box reports bytes per second; this is 8 times that, in millions), to 2 significant digits so a small rate is never 0."
+     },
+     "disks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "mount": {
+         "type": "string"
+        },
+        "usedGb": {
+         "type": "number"
+        },
+        "totalGb": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "mount",
+        "usedGb",
+        "totalGb"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Each filesystem, as last reported."
+     }
+    },
+    "required": [
+     "box",
+     "hours",
+     "readings",
+     "cpuPercent",
+     "memoryGb",
+     "networkMbps",
+     "disks"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_snapshots",
+   "title": "List snapshots",
+   "description": "Use this when you need the snapshots (saved copies of a box's disk) of the person's own boxes, or a snapshot's exact name, with each one's state. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "description": "Only this box's. Default: all the person's boxes.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List snapshots",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing snapshots…",
+    "openai/toolInvocation/invoked": "Listed snapshots"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "snapshots": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "The snapshot name, which restore_snapshot and delete_snapshot take."
+        },
+        "box": {
+         "description": "The box it was taken of.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "kind": {
+         "type": "string",
+         "description": "manual (taken on request) or automatic (a box's schedule; the oldest go by themselves)."
+        },
+        "status": {
+         "type": "string",
+         "description": "creating, available (it can be restored), failed or deleting."
+        },
+        "size": {
+         "type": "string",
+         "description": "The size of the box it was taken of, which a restore starts at."
+        },
+        "region": {
+         "description": "The region a restore runs in.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "diskGb": {
+         "description": "Its disk size in GB.",
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "takenAt": {
+         "description": "When it was taken (ISO 8601, UTC).",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "expiresAt": {
+         "description": "When it goes by itself (automatic snapshots), or null: kept until deleted.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "progressPercent": {
+         "description": "How far a snapshot still being created is, when known.",
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "problem": {
+         "description": "Why it failed, for a failed one.",
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "box",
+        "kind",
+        "status",
+        "size",
+        "region",
+        "diskGb",
+        "takenAt",
+        "expiresAt",
+        "progressPercent",
+        "problem"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Newest first."
+     }
+    },
+    "required": [
+     "snapshots"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "create_snapshot",
+   "title": "Take a snapshot of a box",
+   "description": "Use this when the person wants a saved copy of one of their boxes' disk, such as before a risky change. The box keeps running and nothing on it changes. Files only, never running programs; files written in the last minute may be missing (run sync first). Not for a box on infinite storage.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "name": {
+      "description": "Snapshot name. Default: the box name and time.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$"
+     },
+     "description": {
+      "description": "A note on what it is for.",
+      "type": "string",
+      "maxLength": 1024
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Take a snapshot of a box",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Taking a snapshot…",
+    "openai/toolInvocation/invoked": "Snapshot started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The snapshot name."
+     },
+     "box": {
+      "type": "string",
+      "description": "The box it is of."
+     },
+     "status": {
+      "type": "string",
+      "description": "creating while the copy runs; list_snapshots shows it available."
+     }
+    },
+    "required": [
+     "name",
+     "box",
+     "status"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "restore_snapshot",
+   "title": "Restore a snapshot as a new box (spends money)",
+   "description": "Use this when the person wants a new Prized box made from one of their snapshots; no existing box changes. The new box spends the workspace's money like any box, so ask first unless the person asked. The snapshot must be available (list_snapshots).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "snapshot": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$",
+      "description": "Snapshot name, from list_snapshots."
+     },
+     "name": {
+      "description": "New box name. Default: Prized picks one.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$"
+     },
+     "size": {
+      "description": "One that holds the disk. Default: the snapshot's.",
+      "type": "string",
+      "enum": [
+       "nano",
+       "micro",
+       "lite",
+       "flow",
+       "pro",
+       "max",
+       "ultra"
+      ]
+     }
+    },
+    "required": [
+     "snapshot"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Restore a snapshot as a new box (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Restoring the snapshot…",
+    "openai/toolInvocation/invoked": "Restore started"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The box name, which the other box tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+     },
+     "size": {
+      "type": "string",
+      "description": "Its size, such as Nano."
+     },
+     "from": {
+      "type": "string",
+      "description": "The snapshot it was made from."
+     }
+    },
+    "required": [
+     "name",
+     "state",
+     "size",
+     "from"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "delete_snapshot",
+   "title": "Delete a snapshot",
+   "description": "Use this when the person explicitly asks to delete one of their snapshots, and only then: it cannot be undone, so confirm its name with them first. The box it was taken of is not touched.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "snapshot": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$",
+      "description": "Snapshot name, from list_snapshots."
+     }
+    },
+    "required": [
+     "snapshot"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Delete a snapshot",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Deleting the snapshot…",
+    "openai/toolInvocation/invoked": "Snapshot deleted"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The snapshot being deleted."
+     },
+     "operationId": {
+      "type": "string",
+      "description": "Pass this to get_operation to see when the delete is done."
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "processing",
+       "completed",
+       "failed"
+      ],
+      "description": "pending or processing while it runs, then completed (or, rarely, failed)."
+     }
+    },
+    "required": [
+     "name",
+     "operationId",
+     "status"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_shared_ports",
+   "title": "List shared ports",
+   "description": "Use this when the person asks which ports of their boxes are shared as links, and with whom. A link anyone may open is listed without its address, which carries a secret. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "description": "Only this box's. Default: all the person's boxes.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List shared ports",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing shared ports…",
+    "openai/toolInvocation/invoked": "Listed shared ports"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "shares": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "box": {
+         "type": "string",
+         "description": "The box."
+        },
+        "port": {
+         "type": "number",
+         "description": "The port on the box."
+        },
+        "access": {
+         "type": "string",
+         "enum": [
+          "members",
+          "anyone",
+          "public"
+         ],
+         "description": "Who opens it. members: signed-in members of the workspace who can see the box. anyone: whoever has its address, whose secret only the person who made it has. public: anyone at all."
+        },
+        "url": {
+         "description": "Where it opens; null for an anyone link, whose address these tools never show.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "expiresAt": {
+         "description": "When a link outside the workspace stops working (ISO 8601, UTC); null for a members link, which lasts until it is stopped.",
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "box",
+        "port",
+        "access",
+        "url",
+        "expiresAt"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "shares"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "share_box_port",
+   "title": "Share a box's port with the workspace",
+   "description": "Use this when the person wants a web app on one of their boxes opened in a browser by themselves or their teammates. Only signed-in members of the workspace who can see the box can open the link, never anyone outside it; opening it wakes a paused box. It lasts until unshare_box_port.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Port on the box."
+     }
+    },
+    "required": [
+     "box",
+     "port"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Share a box's port with the workspace",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Sharing the port…",
+    "openai/toolInvocation/invoked": "Port shared"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "port": {
+      "type": "number",
+      "description": "The port on the box."
+     },
+     "access": {
+      "type": "string",
+      "enum": [
+       "members",
+       "anyone",
+       "public"
+      ],
+      "description": "Who opens it. members: signed-in members of the workspace who can see the box. anyone: whoever has its address, whose secret only the person who made it has. public: anyone at all."
+     },
+     "url": {
+      "description": "Where it opens; null for an anyone link, whose address these tools never show.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "expiresAt": {
+      "description": "When a link outside the workspace stops working (ISO 8601, UTC); null for a members link, which lasts until it is stopped.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "box",
+     "port",
+     "access",
+     "url",
+     "expiresAt"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "unshare_box_port",
+   "title": "Stop sharing a box's port",
+   "description": "Use this when the person wants a shared port of one of their boxes to stop opening: its link stops working at once for everyone. The server on the box is not touched.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Port on the box."
+     }
+    },
+    "required": [
+     "box",
+     "port"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Stop sharing a box's port",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Stopping the share…",
+    "openai/toolInvocation/invoked": "Share stopped"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "port": {
+      "type": "number",
+      "description": "The port that is no longer shared."
+     },
+     "access": {
+      "type": "string",
+      "enum": [
+       "members",
+       "anyone",
+       "public"
+      ],
+      "description": "Who its link was for."
+     }
+    },
+    "required": [
+     "box",
+     "port",
+     "access"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_environments",
+   "title": "List environments",
+   "description": "Use this when the person wants a box made from one of the workspace's environments (what a new box starts with) or asks which there are: names, versions, the default, and which are safe for third parties. Never their contents. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List environments",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing environments…",
+    "openai/toolInvocation/invoked": "Listed environments"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "environments": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "The name create_box takes."
+        },
+        "description": {
+         "description": "What it is for, as the workspace wrote it.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "isDefault": {
+         "type": "boolean",
+         "description": "True for the one a new box gets when create_box names none."
+        },
+        "latestVersion": {
+         "type": "number",
+         "description": "Its newest version, which a new box starts from."
+        },
+        "safeForThirdParties": {
+         "type": "boolean",
+         "description": "True: a box made from it is restricted for good, so the workspace's credentials (its secrets, keys and phone access) never reach it."
+        }
+       },
+       "required": [
+        "name",
+        "description",
+        "isDefault",
+        "latestVersion",
+        "safeForThirdParties"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "environments"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "upgrade_box_environment",
+   "title": "Upgrade a box's environment",
+   "description": "Use this when the person wants one of their boxes on the latest version of the environment it was made from. The environment's variables and files on the box are replaced, and files the new version drops are removed; setup is not run again. A version safe for third parties makes the box restricted for good.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     }
+    },
+    "required": [
+     "box"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Upgrade a box's environment",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "boxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Upgrading the environment…",
+    "openai/toolInvocation/invoked": "Environment upgraded"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "environment": {
+      "type": "string",
+      "description": "The environment it was made from."
+     },
+     "previousVersion": {
+      "description": "The version it had.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "version": {
+      "description": "The version it has now.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "upgraded": {
+      "type": "boolean",
+      "description": "False when the new version would not fit with the box's own variables, so it kept its version."
+     },
+     "restricted": {
+      "description": "True when the box is restricted (the workspace's credentials never reach it), for good; null when that could not be read just now.",
+      "type": [
+       "boolean",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "box",
+     "environment",
+     "previousVersion",
+     "version",
+     "upgraded",
+     "restricted"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_sandboxes",
+   "title": "List sandboxes",
+   "description": "Use this when you need the sandboxes (throwaway Linux microVMs) the person's own keys or connections made, or one's id, with state and size. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List sandboxes",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing sandboxes…",
+    "openai/toolInvocation/invoked": "Listed sandboxes"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandboxes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "The sandbox id (sbx_...), which the other sandbox tools take."
+        },
+        "state": {
+         "type": "string",
+         "description": "starting, running, pausing, paused, deleting or error."
+        },
+        "template": {
+         "description": "The template it was made from.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "vcpu": {
+         "type": "number",
+         "description": "vCPUs."
+        },
+        "memoryGb": {
+         "type": "number",
+         "description": "Memory in GB."
+        },
+        "diskGb": {
+         "type": "number",
+         "description": "Disk in GB."
+        }
+       },
+       "required": [
+        "id",
+        "state",
+        "template",
+        "vcpu",
+        "memoryGb",
+        "diskGb"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Newest first."
+     }
+    },
+    "required": [
+     "sandboxes"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "create_sandbox",
+   "title": "Create a sandbox (spends money)",
+   "description": "Use this when the person wants code run somewhere isolated and throwaway: it creates a Prized sandbox, a Linux microVM with internet access, and answers its id. It bills per second while running, which spends the workspace's money, so ask first unless the person asked, and delete it with delete_sandbox when done.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "template": {
+      "default": "prized-base-v1",
+      "description": "From list_sandbox_templates. Default prized-base-v1 (Python 3, Node.js 22, git).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,128}$"
+     },
+     "vcpu": {
+      "description": "vCPUs, 1 to 32. Default 4 (2 on the free tier).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+     },
+     "memory_gb": {
+      "description": "Memory in GB, 1 to 128. Default 8 (4 on the free tier).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 128
+     },
+     "disk_gb": {
+      "description": "Disk in GB, 10 to 128. Default 10.",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 128
+     },
+     "max_runtime_minutes": {
+      "description": "Minutes before deletion, at most 10,080. Default 1,440 (60 on the free tier).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10080
+     },
+     "auto_pause_minutes": {
+      "default": 15,
+      "description": "Idle minutes before it pauses. Default 15; 0 never.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40320
+     },
+     "auto_delete_minutes": {
+      "default": 10080,
+      "description": "Minutes after a pause until deletion. Default 10,080; 0 never.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40320
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Create a sandbox (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Creating a sandbox…",
+    "openai/toolInvocation/invoked": "Sandbox created"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox id (sbx_...), which the other sandbox tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "starting, running, pausing, paused, deleting or error."
+     },
+     "template": {
+      "description": "The template it was made from.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "vcpu": {
+      "type": "number",
+      "description": "vCPUs."
+     },
+     "memoryGb": {
+      "type": "number",
+      "description": "Memory in GB."
+     },
+     "diskGb": {
+      "type": "number",
+      "description": "Disk in GB."
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "True once it is running and takes commands."
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "template",
+     "vcpu",
+     "memoryGb",
+     "diskGb",
+     "ready"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "run_in_sandbox",
+   "title": "Run a command in a sandbox",
+   "description": "Use this when you need a shell command run in one of your sandboxes. A paused sandbox is resumed first, which spends the workspace's money, so ask before running in a paused sandbox. The command can change files and reach the internet. It is killed after 40 s at most: run longer work in the background with its output in a file.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 262144,
+      "description": "Shell command (bash -c, as the user prized, no sudo)."
+     },
+     "cwd": {
+      "description": "Working directory. Default /home/prized/work.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+     },
+     "env": {
+      "description": "Extra environment variables, at most 32.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+       "type": "string",
+       "maxLength": 16384
+      }
+     },
+     "timeout_seconds": {
+      "default": 30,
+      "description": "Seconds before it is killed, 1 to 40. Default 30.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "command"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Run a command in a sandbox",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Running in the sandbox…",
+    "openai/toolInvocation/invoked": "Command ran"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandbox": {
+      "type": "string",
+      "description": "The sandbox it ran in."
+     },
+     "exitCode": {
+      "type": "number",
+      "description": "The command's exit code; -1 when it was killed at its time limit."
+     },
+     "timedOut": {
+      "type": "boolean",
+      "description": "True when it hit timeout_seconds and was killed."
+     },
+     "stdout": {
+      "type": "string",
+      "description": "Its stdout: the first 5,000 and last 15,000 characters when longer."
+     },
+     "stderr": {
+      "type": "string",
+      "description": "Its stderr, cut the same way."
+     },
+     "truncated": {
+      "type": "boolean",
+      "description": "True when part of stdout or stderr was left out."
+     }
+    },
+    "required": [
+     "sandbox",
+     "exitCode",
+     "timedOut",
+     "stdout",
+     "stderr",
+     "truncated"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "read_sandbox_file",
+   "title": "Read a file from a sandbox",
+   "description": "Use this when you need a file from one of your sandboxes, up to 1 MiB: text in pages of 40,000 characters, images as images, other binary files with encoding base64. Only under /home/prized; the sandbox must be running (resume_sandbox). Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Under /home/prized; relative to /home/prized/work."
+     },
+     "encoding": {
+      "default": "text",
+      "description": "base64 for a binary file.",
+      "type": "string",
+      "enum": [
+       "text",
+       "base64"
+      ]
+     },
+     "offset": {
+      "default": 0,
+      "description": "Character to read from, as the last answer gave.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1048576
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Read a file from a sandbox",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the file…",
+    "openai/toolInvocation/invoked": "Read the file"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandbox": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "path": {
+      "type": "string",
+      "description": "The absolute path read."
+     },
+     "size": {
+      "type": "number",
+      "description": "The file size in bytes."
+     },
+     "encoding": {
+      "type": "string",
+      "enum": [
+       "text",
+       "base64",
+       "image"
+      ],
+      "description": "text, base64 (when asked for), or image (sent as an image)."
+     },
+     "content": {
+      "description": "The text (this page of it) or the base64; absent for an image.",
+      "type": "string"
+     },
+     "nextOffset": {
+      "description": "For text: the offset to read on from, or null at the end of the file.",
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "sandbox",
+     "path",
+     "size",
+     "encoding",
+     "nextOffset"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "write_sandbox_file",
+   "title": "Write a file in a sandbox",
+   "description": "Use this when you need a file in one of your sandboxes, such as code to run. It overwrites an existing file whole (its old content is lost) and creates parent directories; up to 1 MiB, only under /home/prized. The sandbox must be running (resume_sandbox).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Under /home/prized; relative to /home/prized/work."
+     },
+     "content": {
+      "type": "string",
+      "maxLength": 2097152,
+      "description": "Text, or base64 with encoding base64."
+     },
+     "encoding": {
+      "default": "utf8",
+      "description": "base64 for binary content.",
+      "type": "string",
+      "enum": [
+       "utf8",
+       "base64"
+      ]
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "path",
+     "content"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Write a file in a sandbox",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Writing the file…",
+    "openai/toolInvocation/invoked": "Wrote the file"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandbox": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "path": {
+      "type": "string",
+      "description": "The absolute path written."
+     },
+     "size": {
+      "type": "number",
+      "description": "Bytes written."
+     }
+    },
+    "required": [
+     "sandbox",
+     "path",
+     "size"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "fork_sandbox",
+   "title": "Fork a sandbox (spends money)",
+   "description": "Use this when you want to try things in parallel from one sandbox's state: it copies it, memory and processes included, into 1 to 5 new running sandboxes. Each copy bills per second, which spends the workspace's money, so ask first unless the person asked; delete the copies when done.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "count": {
+      "default": 1,
+      "description": "How many copies, 1 to 5. Default 1.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+     }
+    },
+    "required": [
+     "sandbox_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Fork a sandbox (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Forking the sandbox…",
+    "openai/toolInvocation/invoked": "Sandbox forked"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "parent": {
+      "type": "string",
+      "description": "The sandbox copied."
+     },
+     "sandboxes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "The sandbox id (sbx_...), which the other sandbox tools take."
+        },
+        "state": {
+         "type": "string",
+         "description": "starting, running, pausing, paused, deleting or error."
+        },
+        "template": {
+         "description": "The template it was made from.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "vcpu": {
+         "type": "number",
+         "description": "vCPUs."
+        },
+        "memoryGb": {
+         "type": "number",
+         "description": "Memory in GB."
+        },
+        "diskGb": {
+         "type": "number",
+         "description": "Disk in GB."
+        }
+       },
+       "required": [
+        "id",
+        "state",
+        "template",
+        "vcpu",
+        "memoryGb",
+        "diskGb"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The copies."
+     }
+    },
+    "required": [
+     "parent",
+     "sandboxes"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "pause_sandbox",
+   "title": "Pause a sandbox",
+   "description": "Use this when one of your sandboxes should be kept but is not needed for a while: it pauses with its memory, files and processes kept, and only its storage bills until it is resumed.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     }
+    },
+    "required": [
+     "sandbox_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Pause a sandbox",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Pausing the sandbox…",
+    "openai/toolInvocation/invoked": "Sandbox paused"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox id (sbx_...), which the other sandbox tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "starting, running, pausing, paused, deleting or error."
+     },
+     "template": {
+      "description": "The template it was made from.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "vcpu": {
+      "type": "number",
+      "description": "vCPUs."
+     },
+     "memoryGb": {
+      "type": "number",
+      "description": "Memory in GB."
+     },
+     "diskGb": {
+      "type": "number",
+      "description": "Disk in GB."
+     },
+     "paused": {
+      "type": "boolean",
+      "description": "True once it is paused."
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "template",
+     "vcpu",
+     "memoryGb",
+     "diskGb",
+     "paused"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "resume_sandbox",
+   "title": "Resume a sandbox (spends money)",
+   "description": "Use this when you need a paused sandbox of yours running again, its processes where they left off. It bills per second while running, which spends the workspace's money, so ask first unless the person asked.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     }
+    },
+    "required": [
+     "sandbox_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Resume a sandbox (spends money)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Resuming the sandbox…",
+    "openai/toolInvocation/invoked": "Sandbox running"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox id (sbx_...), which the other sandbox tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "starting, running, pausing, paused, deleting or error."
+     },
+     "template": {
+      "description": "The template it was made from.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "vcpu": {
+      "type": "number",
+      "description": "vCPUs."
+     },
+     "memoryGb": {
+      "type": "number",
+      "description": "Memory in GB."
+     },
+     "diskGb": {
+      "type": "number",
+      "description": "Disk in GB."
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "True once it is running."
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "template",
+     "vcpu",
+     "memoryGb",
+     "diskGb",
+     "ready"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "delete_sandbox",
+   "title": "Delete a sandbox",
+   "description": "Use this when you are done with one of your sandboxes: it deletes it with all its files, memory and processes, which cannot be undone, and its billing stops. Copy out anything the person needs first.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     }
+    },
+    "required": [
+     "sandbox_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Delete a sandbox",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Deleting the sandbox…",
+    "openai/toolInvocation/invoked": "Sandbox deleted"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "state": {
+      "type": "string",
+      "description": "deleting or deleted."
+     }
+    },
+    "required": [
+     "id",
+     "state"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_sandbox",
+   "title": "Get a sandbox",
+   "description": "Use this when you need one of your sandboxes in detail: state, template, size, why it failed, and when it pauses or is deleted. It does not wake it. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     }
+    },
+    "required": [
+     "sandbox_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get a sandbox",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the sandbox…",
+    "openai/toolInvocation/invoked": "Read the sandbox"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox id (sbx_...), which the other sandbox tools take."
+     },
+     "state": {
+      "type": "string",
+      "description": "starting, running, pausing, paused, deleting or error."
+     },
+     "template": {
+      "description": "The template it was made from.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "vcpu": {
+      "type": "number",
+      "description": "vCPUs."
+     },
+     "memoryGb": {
+      "type": "number",
+      "description": "Memory in GB."
+     },
+     "diskGb": {
+      "type": "number",
+      "description": "Disk in GB."
+     },
+     "errorReason": {
+      "description": "Why it failed, when its state is error; null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "autoPauseMinutes": {
+      "description": "It pauses itself after this many idle minutes; null: it never pauses by itself.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "pausesAt": {
+      "description": "While it runs: when it pauses if nothing uses it before then (ISO 8601, UTC). Null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "deletesAt": {
+      "description": "While it runs: when its run time ends and it is deleted (ISO 8601, UTC). Null when it is not running (a paused one's clock stops) or has no limit.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "autoDeleteMinutes": {
+      "description": "Once paused, it is deleted this many minutes later; null: a paused one is kept until deleted.",
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "template",
+     "vcpu",
+     "memoryGb",
+     "diskGb",
+     "errorReason",
+     "autoPauseMinutes",
+     "pausesAt",
+     "deletesAt",
+     "autoDeleteMinutes"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_sandbox_templates",
+   "title": "List sandbox templates",
+   "description": "Use this when choosing what a new sandbox starts from: the templates create_sandbox takes, with their default and allowed sizes and default run time. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List sandbox templates",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing templates…",
+    "openai/toolInvocation/invoked": "Listed templates"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "templates": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "What create_sandbox takes as template."
+        },
+        "defaults": {
+         "type": "object",
+         "properties": {
+          "vcpu": {
+           "type": "number"
+          },
+          "memoryGb": {
+           "type": "number"
+          },
+          "diskGb": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "vcpu",
+          "memoryGb",
+          "diskGb"
+         ],
+         "additionalProperties": false,
+         "description": "The size a sandbox gets when create_sandbox names none."
+        },
+        "min": {
+         "type": "object",
+         "properties": {
+          "vcpu": {
+           "type": "number"
+          },
+          "memoryGb": {
+           "type": "number"
+          },
+          "diskGb": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "vcpu",
+          "memoryGb",
+          "diskGb"
+         ],
+         "additionalProperties": false,
+         "description": "The smallest size allowed."
+        },
+        "max": {
+         "type": "object",
+         "properties": {
+          "vcpu": {
+           "type": "number"
+          },
+          "memoryGb": {
+           "type": "number"
+          },
+          "diskGb": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "vcpu",
+          "memoryGb",
+          "diskGb"
+         ],
+         "additionalProperties": false,
+         "description": "The largest size allowed."
+        },
+        "defaultRunTimeMinutes": {
+         "type": "number",
+         "description": "Minutes of running before a sandbox made from it is deleted, by default."
+        }
+       },
+       "required": [
+        "id",
+        "defaults",
+        "min",
+        "max",
+        "defaultRunTimeMinutes"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "templates"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "extend_sandbox",
+   "title": "Extend a sandbox's run time",
+   "description": "Use this when one of your running sandboxes needs more time before it is deleted at the end of its run time: it adds minutes, up to the workspace's limit. Running longer spends the workspace's money, so ask first unless the person asked. Not for a paused sandbox (resume_sandbox first).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5256000,
+      "description": "Minutes to add."
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "minutes"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Extend a sandbox's run time",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Extending the run time…",
+    "openai/toolInvocation/invoked": "Run time extended"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "deletesAt": {
+      "description": "When its run time now ends and it is deleted (ISO 8601, UTC); null: no limit.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "capped": {
+      "type": "boolean",
+      "description": "True when the workspace's longest allowed run time cut the extension short."
+     }
+    },
+    "required": [
+     "id",
+     "deletesAt",
+     "capped"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "set_sandbox_timeout",
+   "title": "Set when a sandbox is deleted",
+   "description": "Use this when the person wants one of their running sandboxes deleted at a set time, earlier or later: at that time it and everything in it are deleted for good. A later time spends more of the workspace's money, so ask first unless the person asked. Not for a paused sandbox (resume_sandbox first).",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "minutes_from_now": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5256000,
+      "description": "Minutes from now."
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "minutes_from_now"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Set when a sandbox is deleted",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Setting the deletion time…",
+    "openai/toolInvocation/invoked": "Deletion time set"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "deletesAt": {
+      "description": "When it is now deleted (ISO 8601, UTC).",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "deletesAt"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "keep_sandbox_running",
+   "title": "Keep a sandbox running",
+   "description": "Use this when one of your running sandboxes should not pause yet although idle, such as during a background job: it restarts its idle timer. Running longer spends the workspace's money, so ask first unless the person asked. It does not wake a paused sandbox.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     }
+    },
+    "required": [
+     "sandbox_id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Keep a sandbox running",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Keeping the sandbox running…",
+    "openai/toolInvocation/invoked": "Sandbox kept running"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "pausesAt": {
+      "description": "When it pauses if nothing uses it before then (ISO 8601, UTC); null: it never pauses by itself.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "pausesAt"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_sandbox_port",
+   "title": "Get a sandbox port's address",
+   "description": "Use this when you need the https address of a port a program serves on in one of your sandboxes, and whether it is public. A private port answers only requests with one of the workspace's API keys, or a short-lived link the person's own programs made. It does not wake the sandbox. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Port a program in the sandbox serves on."
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "port"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get a sandbox port's address",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the port…",
+    "openai/toolInvocation/invoked": "Read the port"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandbox": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "port": {
+      "type": "number",
+      "description": "The port."
+     },
+     "public": {
+      "type": "boolean",
+      "description": "True: anyone with the link reaches it, without signing in."
+     },
+     "url": {
+      "type": "string",
+      "description": "The port's https address. While it is private, only a request carrying one of the workspace's API keys gets through, or a short-lived link the person's own programs made for it, until that link expires."
+     },
+     "browserUrl": {
+      "description": "While it is public: the address to open in a browser tab, when Prized has one; null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "publicUntil": {
+      "description": "While it is public: when it becomes private again (ISO 8601, UTC); null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "sandbox",
+     "port",
+     "public",
+     "url",
+     "browserUrl",
+     "publicUntil"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "open_sandbox_port",
+   "title": "Make a sandbox port public",
+   "description": "Use this when the person wants a port of one of their sandboxes public: anyone on the internet with the link reaches it without signing in, until it expires (7 days by default) or close_sandbox_port. Ask first. Only the owner of a paid workspace can, with at most 10 public ports and links at once. A port already public keeps its expiry.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Port a program in the sandbox serves on."
+     },
+     "expires_in_minutes": {
+      "description": "Minutes until it is private again, 5 to 43,200. Default 10,080.",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 43200
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "port"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Make a sandbox port public",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Making the port public…",
+    "openai/toolInvocation/invoked": "Port is public"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandbox": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "port": {
+      "type": "number",
+      "description": "The port."
+     },
+     "public": {
+      "type": "boolean",
+      "description": "True: anyone with the link reaches it, without signing in."
+     },
+     "url": {
+      "type": "string",
+      "description": "The port's https address. While it is private, only a request carrying one of the workspace's API keys gets through, or a short-lived link the person's own programs made for it, until that link expires."
+     },
+     "browserUrl": {
+      "description": "While it is public: the address to open in a browser tab, when Prized has one; null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "publicUntil": {
+      "description": "While it is public: when it becomes private again (ISO 8601, UTC); null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "expiryUnchanged": {
+      "type": "boolean",
+      "description": "True when the port was already public: it keeps the expiry it had, not the one asked for."
+     }
+    },
+    "required": [
+     "sandbox",
+     "port",
+     "public",
+     "url",
+     "browserUrl",
+     "publicUntil",
+     "expiryUnchanged"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "close_sandbox_port",
+   "title": "Make a sandbox port private",
+   "description": "Use this when a sandbox port that open_sandbox_port made public should be private again: its public link stops working at once.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "sandbox_id": {
+      "type": "string",
+      "pattern": "^sbx_[A-Za-z0-9]{1,64}$",
+      "description": "Sandbox id (sbx_...)."
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Port a program in the sandbox serves on."
+     }
+    },
+    "required": [
+     "sandbox_id",
+     "port"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Make a sandbox port private",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "sandboxes:write"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Making the port private…",
+    "openai/toolInvocation/invoked": "Port is private"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sandbox": {
+      "type": "string",
+      "description": "The sandbox."
+     },
+     "port": {
+      "type": "number",
+      "description": "The port."
+     },
+     "public": {
+      "type": "boolean",
+      "description": "True: anyone with the link reaches it, without signing in."
+     },
+     "url": {
+      "type": "string",
+      "description": "The port's https address. While it is private, only a request carrying one of the workspace's API keys gets through, or a short-lived link the person's own programs made for it, until that link expires."
+     },
+     "browserUrl": {
+      "description": "While it is public: the address to open in a browser tab, when Prized has one; null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "publicUntil": {
+      "description": "While it is public: when it becomes private again (ISO 8601, UTC); null otherwise.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "sandbox",
+     "port",
+     "public",
+     "url",
+     "browserUrl",
+     "publicUntil"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_workspace",
+   "title": "Get the workspace",
+   "description": "Use this when the person asks about their workspace: its name, their role, how many members it has, and its balance with about how long it lasts. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get the workspace",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "workspace:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the workspace…",
+    "openai/toolInvocation/invoked": "Read the workspace"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "description": "The workspace's name; null when it was never named.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "yourRole": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "owner",
+         "member",
+         "contractor"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The person's role in it."
+     },
+     "members": {
+      "description": "How many members it has; null for a contractor, whose role does not include the member list.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "balanceUsd": {
+      "description": "What is left on its balance, in US dollars; negative when its use ran past it.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "hoursLeft": {
+      "description": "About how many hours the balance lasts at the current use; null when nothing is using it, or when use carries on past it.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "runsPastBalance": {
+      "type": "boolean",
+      "description": "Whether use carries on past the balance rather than stopping at zero."
+     }
+    },
+    "required": [
+     "name",
+     "yourRole",
+     "members",
+     "balanceUsd",
+     "hoursLeft",
+     "runsPastBalance"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_members",
+   "title": "List the workspace's members",
+   "description": "Use this when the person asks who is in their workspace: each member's name, email address and role. Not open to contractors; members are changed in Prized. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List the workspace's members",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "workspace:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing the members…",
+    "openai/toolInvocation/invoked": "Listed the members"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "description": "Their name, when their sign-in has one.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "email": {
+         "description": "Their email address.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "role": {
+         "type": "string",
+         "enum": [
+          "owner",
+          "member",
+          "contractor"
+         ],
+         "description": "owner, member or contractor."
+        },
+        "you": {
+         "type": "boolean",
+         "description": "Whether this is the person using this connection."
+        }
+       },
+       "required": [
+        "name",
+        "email",
+        "role",
+        "you"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Owners first, then in the order they joined."
+     }
+    },
+    "required": [
+     "members"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_workspace_activity",
+   "title": "List the workspace's recent activity",
+   "description": "Use this when the person asks what has happened in their workspace: who did what to which box or member, and when, newest first; never what was typed or run. Pass next as before for older entries. Not open to contractors. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "limit": {
+      "description": "Entries, 1 to 50. Default 20.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "before": {
+      "description": "next from the last answer, for older entries.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,17}$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List the workspace's recent activity",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "workspace:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading recent activity…",
+    "openai/toolInvocation/invoked": "Read recent activity"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "events": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "type": "string",
+         "description": "When it happened (ISO 8601, UTC)."
+        },
+        "who": {
+         "type": "string",
+         "description": "The member who did it, or Prized for what Prized did by itself."
+        },
+        "what": {
+         "type": "string",
+         "description": "What they did, such as \"created a box\"."
+        },
+        "box": {
+         "description": "The box it concerned, by name (a deleted box keeps its name); null when none.",
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "member": {
+         "description": "The member it concerned (added, removed, role changed); null when none.",
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "when",
+        "who",
+        "what",
+        "box",
+        "member"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Newest first."
+     },
+     "next": {
+      "description": "Pass this as before for the older entries; null when there are none.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "events",
+     "next"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_workspace_policies",
+   "title": "Get the workspace's rules",
+   "description": "Use this when the person asks what rules their workspace sets for members' boxes: spending cap, box count, largest size, idle pause, quiet hours, activity retention, who may make public links. Only the owner changes them, in Prized. Not open to contractors. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get the workspace's rules",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "workspace:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Reading the workspace rules…",
+    "openai/toolInvocation/invoked": "Read the workspace rules"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "memberSpendCapUsd": {
+      "description": "What one member's boxes may use each billing cycle, in US dollars; null when there is no cap.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "memberBoxLimit": {
+      "description": "How many boxes one member may have; null when there is no limit.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "memberMaxSize": {
+      "description": "The largest size a member may create or resize to, such as Small; null when any size is allowed.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "autoPauseAtMostMinutes": {
+      "description": "Members' boxes must pause after at most this many idle minutes, and may not switch it off; null when there is no such rule.",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "quietHours": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "from": {
+          "type": "string",
+          "description": "Start, HH:MM."
+         },
+         "to": {
+          "type": "string",
+          "description": "End, HH:MM; earlier than the start when it crosses midnight."
+         },
+         "on": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "The days the nightly window applies, such as Monday."
+         },
+         "allDay": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "The days that are quiet all day."
+         },
+         "timezone": {
+          "type": "string",
+          "description": "The time zone, such as America/Los_Angeles."
+         }
+        },
+        "required": [
+         "from",
+         "to",
+         "on",
+         "allDay",
+         "timezone"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "When boxes are paused, unless exempt; null when off."
+     },
+     "activityKeptDays": {
+      "type": "number",
+      "description": "How many days the activity log is kept."
+     },
+     "onlyOwnersMakePublicLinks": {
+      "type": "boolean",
+      "description": "Whether only owners may share a port as a link anyone can open."
+     }
+    },
+    "required": [
+     "memberSpendCapUsd",
+     "memberBoxLimit",
+     "memberMaxSize",
+     "autoPauseAtMostMinutes",
+     "quietHours",
+     "activityKeptDays",
+     "onlyOwnersMakePublicLinks"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_secrets",
+   "title": "List the workspace's secrets",
+   "description": "Use this when the person asks which secrets their workspace keeps and which of their own boxes each is attached to, under what variable name. Names only, never values; secrets are changed in Prized. Not open to contractors. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "List the workspace's secrets",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "secrets:read",
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Listing the secrets…",
+    "openai/toolInvocation/invoked": "Listed the secrets"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Its name, such as OPENAI_API_KEY."
+        },
+        "attachedTo": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "box": {
+            "type": "string",
+            "description": "One of your boxes."
+           },
+           "as": {
+            "type": "string",
+            "description": "The environment variable it appears as there."
+           }
+          },
+          "required": [
+           "box",
+           "as"
+          ],
+          "additionalProperties": false
+         },
+         "description": "Your boxes it is attached to; teammates' boxes are not shown."
+        }
+       },
+       "required": [
+        "name",
+        "attachedTo"
+       ],
+       "additionalProperties": false
+      },
+      "description": "In the order they were made."
+     },
+     "boxesNotChecked": {
+      "type": "number",
+      "description": "Your boxes past the newest 20, whose attachments were not read."
+     }
+    },
+    "required": [
+     "names",
+     "boxesNotChecked"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "attach_secret_to_box",
+   "title": "Attach a secret to a box",
+   "description": "Use this when the person wants one of their boxes to have a workspace secret: it attaches the secret, by name from list_secrets, to that box under env_name. Programs on that box can then use it with the services it allows, and anything running as root there could recover its value, so ask first unless the person asked for this secret on this box. It never replaces a secret already on the box. Never ask for a secret's value.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+      "description": "From list_secrets."
+     },
+     "env_name": {
+      "description": "Capitals, digits, _; ends _KEY, _TOKEN, _SECRET or _PASSWORD. Default: the secret's name.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+     }
+    },
+    "required": [
+     "box",
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Attach a secret to a box",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "secrets:write",
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Attaching the secret…",
+    "openai/toolInvocation/invoked": "Secret attached"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "name": {
+      "type": "string",
+      "description": "The secret's name."
+     },
+     "as": {
+      "type": "string",
+      "description": "The environment variable it appears as on the box."
+     },
+     "alreadyAttached": {
+      "type": "boolean",
+      "description": "Whether it was already attached there under that variable, so nothing changed."
+     }
+    },
+    "required": [
+     "box",
+     "name",
+     "as",
+     "alreadyAttached"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "detach_secret_from_box",
+   "title": "Detach a secret from a box",
+   "description": "Use this when the person wants a secret taken off one of their boxes: it detaches the secret, by name, from that box, so programs there lose it. The secret itself is kept, and other boxes keep it.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "box": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Box name."
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+      "description": "From list_secrets."
+     },
+     "env_name": {
+      "description": "Only this attachment. Default: all of them.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+     }
+    },
+    "required": [
+     "box",
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Detach a secret from a box",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "secrets:write",
+       "boxes:read"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Detaching the secret…",
+    "openai/toolInvocation/invoked": "Secret detached"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "box": {
+      "type": "string",
+      "description": "The box."
+     },
+     "name": {
+      "type": "string",
+      "description": "The secret's name."
+     },
+     "detached": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The environment variables it is no longer attached as on the box."
+     },
+     "stillAttachedAs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The variables it is still attached as on the box (another attachment, when env_name named one), so programs there can still use it."
+     },
+     "stillAutoMountedAs": {
+      "description": "The variable it still appears as on the box through its own auto-mount setting, so programs there can still use it; null when none.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stillChecked": {
+      "type": "boolean",
+      "description": "Whether what still binds it could be read after the detach; when false, the two fields above are empty and list_secrets shows it."
+     }
+    },
+    "required": [
+     "box",
+     "name",
+     "detached",
+     "stillAttachedAs",
+     "stillAutoMountedAs",
+     "stillChecked"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "approve_cli_sign_in",
+   "title": "Approve a Prized CLI sign-in",
+   "description": "Use this when prized connect or prized login, run on the person's computer, printed its sign-in code (such as 1CEE-B928-3290-0250); pass it exactly. The code is a fingerprint of that one sign-in request, not a password. It approves that one sign-in once, in this workspace. If the command then prints a confirmation code (such as C-7KQM-R4TW), pass it to this tool too; otherwise the Prized page finishes by itself. It returns no key; the CLI gets full access, and disconnecting this app signs it out. Only pass a code that command printed in this conversation.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "As the command printed it: its sign-in code (1CEE-B928-3290-0250), or later its confirmation code (C-7KQM-R4TW)."
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Approve a Prized CLI sign-in",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "securitySchemes": [
+     {
+      "type": "oauth2",
+      "scopes": [
+       "cli:signin"
+      ]
+     }
+    ],
+    "openai/toolInvocation/invoking": "Approving the CLI sign-in…",
+    "openai/toolInvocation/invoked": "Approved the CLI sign-in"
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "confirmed"
+      ],
+      "description": "approved: the sign-in code was approved. confirmed: the confirmation code confirmed it; the command finishes by itself."
+     },
+     "code": {
+      "type": "string",
+      "description": "The code this call took, as Prized writes it."
+     },
+     "expiresInSeconds": {
+      "description": "How long the approval lasts; it is used once.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+     },
+     "finishesIn": {
+      "type": "string",
+      "enum": [
+       "command",
+       "browser"
+      ],
+      "description": "command: the prized command finishes the sign-in by itself, with no page. browser: the Prized sign-in page it opened finishes it by itself."
+     },
+     "confirmationNeeded": {
+      "description": "true: the prized command now prints a confirmation code (C-XXXX-XXXX); pass it to this tool.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "status",
+     "code",
+     "finishesIn"
+    ],
+    "additionalProperties": false
+   }
+  }
+ ]
+}

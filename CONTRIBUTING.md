@@ -24,7 +24,7 @@ CI runs the same checks. Never commit a key, a `.env` file or a token.
 
 ## The ChatGPT and Codex plugin
 
-`chatgpt/` is a separate plugin for OpenAI's plugin directory: its own `plugin.json`, an `mcp.json` that declares Prized's hosted MCP server (its type and URL only, the form the ChatGPT desktop app loads), and skills that use the server's tools ([how it fits together](chatgpt/README.md)); `.agents/plugins/marketplace.json` lists it for Codex. It lives outside `plugins/prized`, so a change to it never changes the Claude plugin or its version. Raise `version` in `chatgpt/plugin.json` with every change to it. The same rules apply (text and images only, no keys from the environment), with one difference: the remote workspace skill runs Prized's own installer line itself, on the user's approval, and no other piped download. OpenAI's rules apply too (one remote server with OAuth and no secrets, five positive and three negative review cases, no prices, plans, trials or credit in the listing, no sign-in codes), and ours (the skills name Codex, never Claude, and only tools the server publishes). Check it, then build the ZIP to upload at platform.openai.com/plugins and check that too:
+`chatgpt/` is a separate plugin for OpenAI's plugin directory: its own `plugin.json`, an `mcp.json` that declares Prized's hosted MCP server (type and URL only, the form the ChatGPT desktop app loads), and skills that use the server's tools ([how it fits together](chatgpt/README.md)); `.agents/plugins/marketplace.json` lists it for Codex. A change to it never changes the Claude plugin. Raise `version` in `chatgpt/plugin.json` with every change. The same rules apply (text and images only, no keys from the environment), except that the remote workspace skill runs Prized's own installer line on the user's approval. So do OpenAI's (one remote server with OAuth and no secrets, five positive and three negative review cases, no prices, plans, trials or credit in the listing) and ours (the skills name Codex, never Claude, and only tools the server publishes, as listed in `.github/scripts/fixtures/hosted-mcp-tools.json`). Check it, build the ZIP to upload, and check that too:
 
 ```sh
 python3 .github/scripts/check_chatgpt_plugin.py chatgpt
@@ -32,12 +32,13 @@ python3 .github/scripts/build_chatgpt_plugin.py chatgpt prized-chatgpt.zip
 python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 ```
 
-Upload `prized-chatgpt.zip`, never a ZIP of the folder. The desktop app drops a server whose `mcp.json` entry carries anything but `type`, `url` and `headers`, while the portal refuses one without `extensions["com.openai"].auth`; so the folder leaves that block out, and the build writes it into the ZIP from `SUBMISSION_AUTH` in `build_chatgpt_plugin.py`, the only copy of those settings. The check fails if the folder carries the block, or the ZIP lacks it or is older than the folder.
+Upload `prized-chatgpt.zip`, never a ZIP of the folder: the build adds the OAuth settings the portal needs, which the folder must leave out for the desktop app to load the server.
 
-Before a release, run the prompts in [Try these before a release](chatgpt/README.md#try-these-before-a-release) by hand. For the remote workspace skill, the live runner drives Codex itself; it uses a real box, so it is not part of CI:
+After changing a skill, run the review cases and the prompts it touches through Codex with no window (model tokens only; not part of CI):
 
 ```sh
-python3 .github/scripts/run_chatgpt_plugin_live.py --refresh
+python3 .github/scripts/run_chatgpt_plugin_headless.py review --states running,paused
+python3 .github/scripts/run_chatgpt_plugin_headless.py setup routing --states none,running,paused,three
 ```
 
 ## Security
