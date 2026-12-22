@@ -75,7 +75,7 @@
   {
    "name": "list_boxes",
    "title": "List boxes",
-   "description": "Use this when you need the person's Prized boxes (persistent cloud dev machines) or a box's exact name, with state and size. The box tools act only on boxes marked usable: the person's own, or the boxes a key limited to some boxes was made for. Read-only.",
+   "description": "Use this when you need the person's Prized boxes (persistent cloud dev machines) or a box's exact name, with state and size. It lists only the boxes these tools act on: the person's own, or those a key limited to some boxes was made for. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -116,7 +116,7 @@
         },
         "state": {
          "type": "string",
-         "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+         "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
         },
         "size": {
          "type": "string",
@@ -124,7 +124,7 @@
         },
         "usable": {
          "type": "boolean",
-         "description": "Whether these tools act on it: a box you own, or one this key is limited to."
+         "description": "Whether these tools act on it: always true, since only such boxes are listed."
         }
        },
        "required": [
@@ -236,7 +236,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -311,7 +311,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -381,7 +381,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -727,7 +727,7 @@
   {
    "name": "read_box_file",
    "title": "Read a file from a box",
-   "description": "Use this when you need a file from one of the person's boxes, up to 1 MiB: text in pages of 40,000 characters, images as images, other binary files with encoding base64. It does not wake a paused box (resume_box first). Read-only.",
+   "description": "Use this when you need a file from one of the person's boxes, up to 1 MiB: text in pages of 40,000 characters, images as images, other binary with encoding base64. It does not wake a paused box (resume_box first). Counts as use: an idle box pauses later. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -971,7 +971,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1117,7 +1117,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1201,7 +1201,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1288,7 +1288,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1360,7 +1360,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1450,7 +1450,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1548,7 +1548,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -1618,7 +1618,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -2236,7 +2236,7 @@
      },
      "state": {
       "type": "string",
-      "description": "running, paused, starting, waking, pausing and so on; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
+      "description": "running, paused, starting, waking, pausing, resizing, moving or not responding; failed when it lost its machine or never started (get_box, rebuild_box and delete_box act on it)."
      },
      "size": {
       "type": "string",
@@ -2518,7 +2518,7 @@
   {
    "name": "unshare_box_port",
    "title": "Stop sharing a box's port",
-   "description": "Use this when the person wants a shared port of one of their boxes to stop opening: its link stops working at once for everyone. The server on the box is not touched.",
+   "description": "Use this when the person wants a shared port of one of their boxes to stop opening: its link no longer opens, and anyone viewing it is cut off within about a minute. The server on the box is not touched.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3077,7 +3077,7 @@
   {
    "name": "read_sandbox_file",
    "title": "Read a file from a sandbox",
-   "description": "Use this when you need a file from one of your sandboxes, up to 1 MiB: text in pages of 40,000 characters, images as images, other binary files with encoding base64. Only under /home/prized; the sandbox must be running (resume_sandbox). Read-only.",
+   "description": "Use this when you need a file from one of your sandboxes, up to 1 MiB: text in pages of 40,000 characters, images as images, other binary with encoding base64. Only under /home/prized, on a running sandbox (resume_sandbox). Counts as use: an idle sandbox pauses later. Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
