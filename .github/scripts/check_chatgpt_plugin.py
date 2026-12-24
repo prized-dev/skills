@@ -2,8 +2,7 @@
 """Check the ChatGPT plugin in chatgpt/, and its upload ZIP, against OpenAI's published package rules.
 
 The plugin is one hosted MCP server (chatgpt/mcp.json) plus skills, for
-ChatGPT on the web, the phone and the desktop app, and Codex. OpenAI has no
-public offline validator: the submission portal validates the ZIP on upload.
+ChatGPT and Codex. OpenAI has no public offline validator: the submission portal validates the ZIP on upload.
 This script applies the rules OpenAI documents, so a mistake shows up here
 first:
 

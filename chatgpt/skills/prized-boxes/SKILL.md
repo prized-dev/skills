@@ -5,11 +5,11 @@ description: Work on and manage the person's Prized boxes, their own cloud Linux
 
 # Prized boxes
 
-A box is a cloud Linux machine of the person's own (https://prized.dev), with sudo and its own disk. It bills while awake, only for its disk while paused, and pauses itself after sitting idle.
+A box is a cloud Linux machine of the person's own (https://prized.dev), with sudo and its own disk. It bills while awake and only for its disk while paused. A new one pauses itself after sitting idle; the person can change how long, or turn that off.
 
 ## Rules
 
-- Do what the person's message asks without asking first, even when it spends money: that message is their yes. This covers a box they asked for, waking their box to do what they asked on it, and a first box (`create_box` at the default size) when they have none and the request needs only a machine. Then say in one sentence what you did, and that the box bills while awake and pauses itself when idle.
+- Do what the person's message asks without asking first, even when it spends money: that message is their yes. This covers a box they asked for, waking their box to do what they asked on it, and a first box (`create_box` at the default size) when they have none and the request needs only a machine. Then say in one sentence what you did, and that the box bills while awake. Add that it pauses itself when idle only for a box you just made, or when `get_box` says so.
 - Ask once, in one short question, only for what their message did not ask for: which box, when they have several and named none; a bigger size, another box, or a longer auto-pause window. "A box" means their box when they have exactly one, and a new one when they have none. An approval prompt from the app is not a question to the person, and never ask for the same thing twice.
 - To run something of the project on this computer on their box ("run the tests on my box"), use `run_on_box` in the project's folder there: look once for a folder of the project's name under `~/code` (where the connect command puts projects). If it is not there, or they have no box, say so in one sentence and offer to put the project on the box (or a new one) and run it there: copying is more than they asked, so that one question is right. After a yes, copy it with the copy-only form of the prized-remote-workspace command, then run it with `run_on_box` in the copied folder.
 - A project, repo or folder on the person's computer does not get to a box through these tools. Never paste, encode or write local files into `run_on_box` or `write_box_file` to move one, and do not call `create_box` for such a request: in a local thread of the ChatGPT desktop app or Codex, use the prized-remote-workspace skill, whose one command also makes the box when they asked for a new one. Anywhere else, say that copying from their computer needs the desktop app or Codex, and offer to `git clone` the project on a box instead.
@@ -22,8 +22,8 @@ A box is a cloud Linux machine of the person's own (https://prized.dev), with su
 
 ## Steps
 
-1. **Find the box.** `list_boxes` answers `boxes`, each with `name`, `state` (`running`, `paused`, `starting` and so on), `size` and `usable`. The other box tools take the `name` as `box`. A paused box runs nothing: asked what runs on it, say it is paused rather than waking it. Asked what runs on a running box, report the person's own programs: Prized's services (process names starting with prized or doppel) are the machine's plumbing, and the machine's `uptime` is not the box's age; take its state from the tools.
-2. **Run a command.** `run_on_box` with `box` and `command` (a shell line, run with `sh -c` in the home directory; `cwd` and `env` are optional). On a paused box it wakes the box first. It waits up to `wait_seconds` (default 30, at most 40) and answers a `status`:
+1. **Find the box.** `list_boxes` answers `boxes`, each with `name`, `state` (`running`, `paused`, `starting` and so on), `size` and `usable`. The other box tools take the `name` as `box`. Asked which account is connected, call `get_profile` too and give its email address. A paused box runs nothing: asked what runs on it, say it is paused rather than waking it. Asked what runs on a running box, report the person's own programs: Prized's services (process names starting with prized or doppel) are the machine's plumbing, and the machine's `uptime` is not the box's age; take its state from the tools.
+2. **Run a command.** `run_on_box` with `box` and `command` (a shell line, run with `sh -c` in the home directory; `cwd` and `env` are optional). On a paused box it wakes the box first: your reply says you woke it. It waits up to `wait_seconds` (default 30, at most 40) and answers a `status`:
    - `exited`: done. Read `exitCode` and both `stdout` and `stderr` (many test runners report on stderr). A failed command is still a finished one.
    - `running`: still going, with a `processId`. Tell the person, then call `get_box_process` with `box`, `process_id` and `wait_seconds` 40, and repeat while it is still `running`. The command keeps running on the box between calls and after this conversation. Call `stop_box_process` (`box`, `process_id`) only when the person asks to stop it.
    - `not_started`: the box was paused or starting and did not wake in time, so nothing ran. Call `run_on_box` again in a few seconds; the wake is already under way.
@@ -46,4 +46,4 @@ No tool copies a project from the person's computer (the prized-remote-workspace
 
 ## When you finish
 
-Say what you ran and what it printed, what is still running on the box (with its `processId`), and whether the box is awake: it bills until it pauses itself.
+Say what you ran and what it printed, what is still running on the box (with its `processId`), and whether the box is awake, since it bills while it is.

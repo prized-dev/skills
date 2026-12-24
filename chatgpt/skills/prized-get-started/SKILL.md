@@ -5,7 +5,7 @@ description: Set up Prized and show what it can do, through the Prized tools. Us
 
 # Get started with Prized
 
-Prized (https://prized.dev) gives the person cloud Linux machines. A box is a dev machine of their own that keeps running with the laptop closed and pauses itself when idle. A sandbox is a throwaway machine for running code, deleted when the job is done.
+Prized (https://prized.dev) gives the person cloud Linux machines. A box is a dev machine of their own that keeps running with the laptop closed. A sandbox is a throwaway machine for running code, deleted when the job is done.
 
 Setting up asks no question: asking to set up Prized is asking for a working box.
 

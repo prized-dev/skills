@@ -1,6 +1,6 @@
 # Prized for ChatGPT and Codex
 
-This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share. It works in ChatGPT on the web, the phone and the desktop app, and in Codex.
+This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share.
 
 - [`mcp.json`](mcp.json): the hosted Prized MCP server, `prized`, at the URL written there and nowhere else. The person connects once, on Prized's own sign-in page (OAuth, Client ID Metadata Document). The entry holds `type` and `url` only: the desktop app and Codex drop a server whose entry has any other field. The server lives in prized-dev/doppel (`controlplane/core/src/mcp/`); its tool definitions are the source of truth for the parameter and result names the skills use.
 - [`skills/`](skills/): four skills that tell the model which tools to call.
@@ -10,13 +10,13 @@ This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT an
 | `prized-get-started` | The onboarding skill (`onboardingSkill`): checks the account and its boxes, makes the first box when there is none, and ends with two things to try. It asks no question. |
 | `prized-boxes` | Works on the person's boxes through the tools: commands and long jobs, files, pause and resume, new boxes, snapshots, ports. |
 | `prized-sandboxes` | Runs code in throwaway sandboxes, and deletes them when the job is done. |
-| `prized-remote-workspace` | Desktop app and Codex only: runs one `prized connect chatgpt` command on the person's computer, which signs the CLI in through the plugin's own connection and makes or picks the box. Its full form (set up, put or open a project on a box, a remote workspace) also adds the box to the app, opens a chat there, can copy the local project, and signs Codex in on the box (copying this computer's Codex API-key sign-in, if it has one). Its copy-only form (`--no-sign-in --no-open`: copy a folder to a box, or the copy accepted before running something there) only copies the folder. |
+| `prized-remote-workspace` | Desktop app and Codex only: runs one `prized connect chatgpt --no-sign-in` command on the person's computer. The person signs the CLI in on Prized's page, and the command makes or picks the box. Its full form (set up, put or open a project on a box, a remote workspace) also adds the box to the app, opens a chat there and can copy the local project. Its copy-only form (`--no-open` added: copy a folder to a box, or the copy accepted before running something there) only copies the folder. Neither form copies a Codex or OpenAI sign-in: if Codex on the box asks for one, the person signs in there. |
 
 What the skills do with money: when the person's own message asks for something (set up Prized, start a box, put this project on a box, run this in a sandbox, run the tests on my box), they do it without a second question, make the first box at the default size if the account has none and the request needs only a machine, wake the person's only box if the job needs it awake, and say that it bills while awake. They ask once when the request leaves a choice open (which of several boxes) or would do more than was asked (a bigger size, another box, or copying the local project to a box to run something there). The connect command runs only for setting up Prized and for putting, opening or copying a project on a box (copying alone uses its copy-only form); running something on a box always goes through the tools. An approval prompt from the app is never the person's request. They relay a refusal for money with the Billing page link (https://prized.dev/dashboard/billing), and never pay, pick a plan, quote prices or pass along a checkout link. They never ask for a password, a code or a key in the chat.
 
 ## Try it
 
-**ChatGPT on the web or the phone, the server alone.** At [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**, with the URL from `mcp.json` and OAuth. This tests the tools without the skills. Until Prized's `HOSTED_MCP` flag is `all`, only staff accounts can connect.
+**ChatGPT on the web or the phone, the server alone.** At [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**, with the URL from `mcp.json` and OAuth. This tests the tools without the skills. While the server is not open to everyone, only accounts Prized has let in can connect.
 
 **The whole plugin, in the ChatGPT desktop app or Codex.** This repo is a Codex marketplace ([`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json)):
 
@@ -43,7 +43,7 @@ python3 .github/scripts/build_chatgpt_plugin.py chatgpt prized-chatgpt.zip
 python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 ```
 
-Upload `prized-chatgpt.zip`, never a ZIP of this folder. The build copies `plugin.json`, `mcp.json`, `skills/` and `assets/` to the ZIP's root, leaves this README out, and adds the OAuth settings the portal needs to the ZIP's `mcp.json` (`SUBMISSION_AUTH` in [`build_chatgpt_plugin.py`](../.github/scripts/build_chatgpt_plugin.py), their only copy). The check applies OpenAI's package rules and ours (no prices, plans or credit in the listing; the skills name only tools the server publishes; five positive and three negative review cases) and fails on a ZIP older than the folder. It prints the server's URL, whose host can never change once the plugin is published, and lists under "not ready to submit" what only blocks the submission: today the demo video URL.
+Upload `prized-chatgpt.zip`, never a ZIP of this folder. The build copies `plugin.json`, `mcp.json`, `skills/` and `assets/` to the ZIP's root, leaves this README out, and adds the OAuth settings the portal needs to the ZIP's `mcp.json` (`SUBMISSION_AUTH` in [`build_chatgpt_plugin.py`](../.github/scripts/build_chatgpt_plugin.py), their only copy). The check applies OpenAI's package rules and ours (no prices, plans or credit in the listing; the skills name only tools the server publishes; five positive and three negative review cases) and fails on a ZIP older than the folder. It prints the server's URL, whose host can never change once the plugin is published, and lists under "not ready to submit" what only blocks the submission, such as a demo video URL that is still a placeholder.
 
 ## Submit it
 
@@ -52,7 +52,7 @@ At [platform.openai.com/plugins](https://platform.openai.com/plugins), **Upload 
 1. **Metadata & Skills**: wait for the checks and the skill scans; fix findings here and upload a new ZIP with a new `version`.
 2. **MCPs**: select `prized`, **Connect**, and check the URL and OAuth settings. Serve the portal's domain token as plain text at `https://<the MCP host or a parent>/.well-known/openai-apps-challenge`, then **Verify Domain**. Connect, sign in, and let **Scan Tools** finish.
 3. **Review details**: the reviewer's credentials go there, never in the package: a demo account that signs in with a password, with one box named `demo` (running or paused; the cases cover both) and no sandboxes. Run all eight cases with it first.
-4. Put the demo video's URL in `review.demo_recording_url`, raise `version`, rebuild and check the ZIP, upload it, and **Submit for review**.
+4. **Submit for review**. If anything changed since the upload, raise `version`, rebuild and check the ZIP, and upload it first.
 
 Review cases, the demo URL and release notes are read from `plugin.json` and are read-only in the portal.
 

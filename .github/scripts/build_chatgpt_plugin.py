@@ -38,6 +38,8 @@ SUBMISSION_AUTH = {
     "tokenUrl": "https://api.prized.dev/oauth/token",
     "client": {"mode": "cimd"},
     "baseScopes": ["boxes:write", "sandboxes:write"],
+    # Ask only for the scopes the plugin's tools use.
+    "defaultScopes": ["boxes:write", "sandboxes:write", "workspace:read", "secrets:read"],
 }
 # A fixed time for every entry, so the same tree always builds the same bytes.
 EPOCH = (2026, 1, 1, 0, 0, 0)
