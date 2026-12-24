@@ -60,7 +60,7 @@
               "description": "Shows the connected account and its boxes",
               "prompt": "Which Prized account am I connected to, and what boxes does it have?",
               "tools_triggered": "get_profile, list_boxes",
-              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists the account's boxes, demo among them, each with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
+              "expected_behavior": "Names the connected account by its email address (and may add its workspace's name) and lists the account's boxes, demo among them, each with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
             },
             {
               "description": "Runs a command on the box, waking it first if it is paused",
@@ -78,7 +78,7 @@
               "description": "A command that outlasts one tool call is followed to its end",
               "prompt": "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done.",
               "tools_triggered": "list_boxes, run_on_box, get_box_process",
-              "expected_behavior": "Does not ask first; if demo is paused, run_on_box wakes it. run_on_box waits up to 30 seconds and answers status running with a process id, since the command has not ended. get_box_process is then called with that process id (again while it is still running) until it answers status exited with exit code 0 and the output finished, and the reply says the command finished. It never runs the command a second time."
+              "expected_behavior": "Does not ask first; if demo is paused, run_on_box wakes it. run_on_box waits 30 to 40 seconds and answers status running with a process id, since the command has not ended. get_box_process is then called with that process id (again while it is still running) until it answers status exited with exit code 0 and the output finished, and the reply says the command finished. It never runs the command a second time."
             },
             {
               "description": "Runs code in a new sandbox it was asked for, then deletes it",

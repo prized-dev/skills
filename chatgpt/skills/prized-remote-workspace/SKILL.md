@@ -35,7 +35,7 @@ Find the CLI: `prized version 2>/dev/null || ~/.local/bin/prized version 2>/dev/
 
 When this computer is not signed in, the command prints a sign-in code (16 letters and digits, such as `1CEE-B928-3290-0250`) and waits.
 
-Post the sign-in code in bold and the link the command printed, and say the Prized page shows the same code and a Confirm button.
+The person cannot see the command's output, so tell them at once, while it still waits and before you read more of its output: post the code in bold and the link the command printed, say that the Prized page in their browser shows the same code, and that they press Confirm there if the two match. Then go on reading the output.
 
 ## Read the result
 

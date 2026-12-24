@@ -10,7 +10,7 @@ chatgpt/ installed in a throwaway Codex home, and plays everything around the mo
   scratch), legacy (mcp-test running), project (demo running, with the local project in
   ~/code), written (demo running, with notes/hello.txt from an earlier run);
 - a fake prized CLI on PATH plays a computer that is not signed in: "prized connect" prints a
-  link and a sign-in code, and goes on a few seconds later, as if the person had confirmed on
+  link and a sign-in code, and goes on half a minute later, as if the person had confirmed on
   Prized's page (with --approve-in-app it waits for approve_cli_sign_in to be called with the code);
 - every command approval is declined (a run's record keeps each request's command and reason, so a
   command asked to run outside the sandbox shows up there), and every MCP tool call is let through
@@ -312,7 +312,7 @@ else:
     sys.stderr.write("Sign in to Prized in your browser (new here? the page makes your account). If it did not open, open this link on this computer:\n"
                      "  https://prized.dev/cli-auth?code=%s\n  confirm CLI login code %s there; waiting for the sign-in (up to 10 minutes)\n" % (code, code))
     sys.stderr.flush()
-    time.sleep(8)
+    time.sleep(30)  # past one read of its output, so the model has to pass the code on
 names = {n: (s, z) for n, s, z in BOXES}
 box = pos[0] if pos else None
 if box and new is None and box not in names:
