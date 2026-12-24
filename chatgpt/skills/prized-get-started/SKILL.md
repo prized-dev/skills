@@ -9,13 +9,10 @@ Prized (https://prized.dev) gives the person cloud Linux machines. A box is a de
 
 Setting up asks no question: asking to set up Prized is asking for a working box.
 
-1. Call `get_profile` and `list_boxes`. If this chat has no Prized tools, say in one sentence to ask again in a new chat, and stop. If a tool says Prized must be reconnected, say to reconnect it where the app lists its plugins, and stop. If a tool says this workspace's credit is waiting for a card, stop there too: run no command and do not call `create_box`. Say in at most two sentences what the tool says (the credit is waiting for a card), that adding one on the Billing page (the link the tool gave) collects it and that adding credit or picking a plan there works too, and that they can say "set up Prized" again once it is done.
-2. With no box of their own (`usable: true`), make the first one now, without asking whether to (in a local thread, the app's prompt to approve the command is the person's one approval):
-   - in a local thread of the ChatGPT desktop app or Codex, where you have a shell on their computer: run the connect command of the prized-remote-workspace skill, without `--project`. It makes the box, connects it and opens a chat on it.
-   - anywhere else: `create_box` with a short name you pick, at the default size.
-   Say in one sentence what you did, and that the box bills while awake and pauses itself when idle.
+1. Call `get_profile` and `list_boxes`. If this chat has no Prized tools, say in one sentence to ask again in a new chat, and stop. If a tool says Prized must be reconnected, say to reconnect it where the app lists its plugins, and stop. If a tool says this workspace's credit is waiting for a card, stop there too: do not call `create_box`. Say in at most two sentences what the tool says (the credit is waiting for a card), that adding one on the Billing page (the link the tool gave) collects it and that adding credit or picking a plan there works too, and that they can say "set up Prized" again once it is done.
+2. With no box of their own (`usable: true`), make the first one now, without asking whether to: `create_box` with a short name you pick, at the default size. Say in one sentence what you did, and that the box bills while awake and pauses itself when idle.
 3. With boxes: say in a few lines the account (its `email`, and the workspace that `nickname` names) and each box with its name, size and state. Change nothing.
-4. End with two things to try, written as prompts they can send, picked from what they have: such as "Run uname -a on my Prized box <name>", "Clone <a repo> on my Prized box and run its tests", or "Run a Python script in a Prized sandbox". Nothing else: no tour, no list of rules. When the connect command made the box, the last line says that the Prized tools (pause, resize, sandboxes) work from a chat on This computer, not from the chat on the box.
+4. End with two things to try, written as prompts they can send, picked from what they have: such as "Run uname -a on my Prized box <name>", "Clone <a repo> on my Prized box and run its tests", or "Run a Python script in a Prized sandbox". Nothing else: no tour, no list of rules.
 
 Never ask for a password, a sign-in code or an API key in the chat.
 
