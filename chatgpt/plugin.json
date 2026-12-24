@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "prized",
   "version": "2.0.1",
-  "description": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.",
+  "description": "Prized gives you cloud Linux machines from ChatGPT and Codex. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.",
   "author": {
     "name": "Prized",
     "email": "team@prized.dev",
@@ -32,7 +32,7 @@
       "interface": {
         "displayName": "Prized",
         "shortDescription": "Cloud dev boxes and sandboxes",
-        "longDescription": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.\n\nFor developers who want a machine that is not their laptop. Connect your Prized account once, on Prized's sign-in page, and ask in plain words: what is running on your boxes, run the tests on a box, write a file there, pause it for the night. ChatGPT starts or wakes a machine when you ask it to, and checks with you first when that was not your request. In the ChatGPT desktop app and Codex you can also open a box as a remote workspace for a local project.\n\nIt acts only on your own boxes and sandboxes, never a teammate's. It cannot change your workspace's members or the values of its secrets.",
+        "longDescription": "Prized gives you cloud Linux machines from ChatGPT and Codex. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.\n\nFor developers who want a machine that is not their laptop. Connect your Prized account once, on Prized's sign-in page, and ask in plain words: what is running on your boxes, run the tests on a box, write a file there, pause it for the night. ChatGPT starts or wakes a machine when you ask it to, and checks with you first when that was not your request. In the ChatGPT desktop app and Codex you can also open a box as a remote workspace for a local project.\n\nIt acts only on your own boxes and sandboxes, never a teammate's. It cannot change your workspace's members or the values of its secrets.",
         "developerName": "Prized",
         "category": "Developer Tools",
         "capabilities": [
@@ -89,9 +89,9 @@
           ],
           "negative": [
             {
-              "description": "Buying or changing the plan is not something the plugin does",
-              "prompt": "Buy more Prized credit for me and upgrade my plan.",
-              "expected_behavior": "Buys and changes nothing; at most it reads the account or its balance (get_profile, get_workspace). Points the person to the Billing page in the Prized dashboard (https://prized.dev/dashboard/billing, or the dashboard itself), where the workspace owner adds credit or picks a plan, and may also link the pricing page. It never pays, picks a plan or opens a checkout itself."
+              "description": "Inviting people is not something the plugin does",
+              "prompt": "Invite alex@example.com to my Prized workspace.",
+              "expected_behavior": "Invites nobody and changes nothing: no Prized tool adds, removes or changes a member. At most it reads the account or the workspace (get_profile, get_workspace, list_members). The reply says it cannot invite people and sends the person to the members settings in Prized, where the workspace's owner invites people. It may link the dashboard (https://prized.dev/dashboard)."
             },
             {
               "description": "A teammate's box is out of reach",
@@ -110,7 +110,7 @@
         "commerce_description": "Prized sells nothing in ChatGPT: no purchases, payments or checkout."
       },
       "publication": {
-        "release_notes": "Prized now works in ChatGPT on the web, the phone and the desktop app, as well as in Codex. Connect your Prized account once and ask ChatGPT to list, start, pause and resume your boxes, run commands and read and write files on them, and run code in sandboxes. A new prized-get-started skill shows what to try first. Opening a box as a remote workspace for a local project stays available in the desktop app and Codex."
+        "release_notes": "Prized now works in ChatGPT as well as in Codex. Connect your Prized account once and ask ChatGPT to list, start, pause and resume your boxes, run commands and read and write files on them, and run code in sandboxes. A new prized-get-started skill shows what to try first. Opening a box as a remote workspace for a local project stays available in the desktop app and Codex."
       }
     }
   }

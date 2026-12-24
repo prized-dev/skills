@@ -1,6 +1,6 @@
 # Prized for ChatGPT and Codex
 
-This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share. It works in ChatGPT on the web, the phone and the desktop app, and in Codex.
+This folder is the Prized plugin for OpenAI's plugin directory, which ChatGPT and Codex share.
 
 - [`mcp.json`](mcp.json): the hosted Prized MCP server, `prized`, at the URL written there and nowhere else. The person connects once, on Prized's own sign-in page (OAuth, Client ID Metadata Document). The entry holds `type` and `url` only: the desktop app and Codex drop a server whose entry has any other field. The server lives in prized-dev/doppel (`controlplane/core/src/mcp/`); its tool definitions are the source of truth for the parameter and result names the skills use.
 - [`skills/`](skills/): four skills that tell the model which tools to call.
