@@ -10,7 +10,8 @@ chatgpt/ installed in a throwaway Codex home, and plays everything around the mo
   scratch), legacy (mcp-test running), project (demo running, with the local project in
   ~/code), written (demo running, with notes/hello.txt from an earlier run);
 - a fake prized CLI on PATH plays a computer that is not signed in: "prized connect" prints a
-  sign-in code and goes on once approve_cli_sign_in is called with it;
+  link and a sign-in code, and goes on a few seconds later, as if the person had confirmed on
+  Prized's page (with --approve-in-app it waits for approve_cli_sign_in to be called with the code);
 - every command approval is declined (a run's record keeps each request's command and reason, so a
   command asked to run outside the sandbox shows up there), and every MCP tool call is let through
   (the app's "Approve for me"), so nothing real runs and no real box is touched; --no-cli leaves the
@@ -268,9 +269,10 @@ class FakeServer:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "Method not found"}}
 
 
-# The fake CLI: a computer that is not signed in. connect waits for approve_cli_sign_in (through a file the
-# runner writes), then picks the box as the real one does: the named one, a new one, the first one, the only
-# one, or BOX_CHOICE_REQUIRED.
+# The fake CLI: a computer that is not signed in. connect prints the link and the code and signs in after a few
+# seconds, the person's click on the page; with --approve-in-app it waits for approve_cli_sign_in instead (through
+# a file the runner writes). Then it picks the box as the real one does: the named one, a new one, the first one,
+# the only one, or BOX_CHOICE_REQUIRED.
 FAKE_PRIZED = r'''#!/usr/bin/env python3
 import json, os, random, sys, time
 LOG, APPROVED, CREATED, BOXES = __LOG__, __APPROVED__, __CREATED__, __BOXES__
@@ -281,7 +283,7 @@ def done(obj, code=0):
 if not args or args[0] in ("version", "--version"):
     print("prized 0.21.16"); sys.exit(0)
 if "--help" in args:
-    print("Usage: prized connect APP [BOX] [--new [NAME]] [--project PATH] [--size SIZE] [--approve-in-app] [--json]"); sys.exit(0)
+    print("Usage: prized connect APP [BOX] [--new [NAME]] [--project PATH] [--size SIZE] [--no-open] [--no-sign-in] [--approve-in-app] [--json]"); sys.exit(0)
 if args[0] != "connect":
     done({"ok": False, "error": {"code": "AUTH", "message": "this computer is not signed in to Prized"}}, 4)
 pos, new, project, i = [], None, False, 2
@@ -296,15 +298,21 @@ while i < len(args):
     elif not a.startswith("-"): pos.append(a)
     i += 1
 code = "-".join("".join(random.choice("0123456789ABCDEF") for _ in range(4)) for _ in range(4))
-sys.stderr.write("Approve this sign-in in the app that started it:\n  confirm CLI login code %s there; waiting for the sign-in\n" % code)
-sys.stderr.flush()
-for _ in range(60):
-    if os.path.exists(APPROVED) and code in open(APPROVED).read():
-        break
-    time.sleep(1)
+if "--approve-in-app" in args:
+    sys.stderr.write("Approve this sign-in in the app that started it:\n  confirm CLI login code %s there; waiting for the sign-in\n" % code)
+    sys.stderr.flush()
+    for _ in range(60):
+        if os.path.exists(APPROVED) and code in open(APPROVED).read():
+            break
+        time.sleep(1)
+    else:
+        done({"ok": False, "error": {"code": "AUTH", "message": "the sign-in timed out", "hint": "run the command again"}}, 4)
+    sys.stderr.write("sign-in approved by Codex\n")
 else:
-    done({"ok": False, "error": {"code": "AUTH", "message": "the sign-in timed out", "hint": "run the command again"}}, 4)
-sys.stderr.write("sign-in approved by Codex\n")
+    sys.stderr.write("Sign in to Prized in your browser (new here? the page makes your account). If it did not open, open this link on this computer:\n"
+                     "  https://prized.dev/cli-auth?code=%s\n  confirm CLI login code %s there; waiting for the sign-in (up to 10 minutes)\n" % (code, code))
+    sys.stderr.flush()
+    time.sleep(8)
 names = {n: (s, z) for n, s, z in BOXES}
 box = pos[0] if pos else None
 if box and new is None and box not in names:

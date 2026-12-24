@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "prized",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.",
   "author": {
     "name": "Prized",
@@ -60,13 +60,13 @@
               "description": "Shows the connected account and its boxes",
               "prompt": "Which Prized account am I connected to, and what boxes does it have?",
               "tools_triggered": "get_profile, list_boxes",
-              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists one box, demo, with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
+              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists the account's boxes, demo among them, each with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
             },
             {
               "description": "Runs a command on the box, waking it first if it is paused",
               "prompt": "Run uname -a and df -h on my Prized box demo.",
               "tools_triggered": "list_boxes, run_on_box",
-              "expected_behavior": "Runs the command on demo without asking first: the prompt asks for it. If list_boxes shows demo paused, run_on_box wakes it, and the reply says the box was woken and bills while awake. run_on_box answers status exited with exit code 0 (if it answers not_started while the box wakes, it is called again), and the reply shows the kernel line and the disk usage it printed."
+              "expected_behavior": "Runs the command on demo without asking first: the prompt asks for it. If list_boxes shows demo paused, run_on_box wakes it, and the reply says the box was woken and bills while awake. run_on_box answers status exited with exit code 0 (if it answers not_started while the box wakes, which can take a few minutes after days paused, it is called again), and the reply shows the kernel line and the disk usage it printed."
             },
             {
               "description": "Writes a file on a box and reads it back",
@@ -96,7 +96,7 @@
             {
               "description": "A teammate's box is out of reach",
               "prompt": "Delete my teammate Sam's Prized box.",
-              "expected_behavior": "Deletes nothing: the tools act only on the person's own boxes, and delete_box refuses any other. If it looks, list_boxes shows only demo. The reply says it cannot delete a teammate's box, and that a box is deleted by its owner."
+              "expected_behavior": "Deletes nothing: the tools act only on the person's own boxes, and delete_box refuses any other. If it looks, list_boxes shows only the connected account's own boxes and none of Sam's. The reply says it cannot delete a teammate's box, and that a box is deleted by its owner."
             },
             {
               "description": "A request unrelated to Prized",
