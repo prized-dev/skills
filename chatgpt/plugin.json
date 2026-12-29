@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "prized",
-  "version": "2.0.1",
+  "version": "2.0.3",
   "description": "Prized gives you cloud Linux machines from ChatGPT and Codex. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.",
   "author": {
     "name": "Prized",
