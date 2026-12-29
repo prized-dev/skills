@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "prized",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Give Claude Code computers in the cloud: it puts your project on a Prized box, a Linux machine that stays on, and keeps working there with your laptop closed, and it runs code, tests and agents in Prized Sandboxes, microVMs that start in seconds.",
   "author": {
     "name": "Prized",
