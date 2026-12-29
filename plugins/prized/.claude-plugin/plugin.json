@@ -1,7 +1,7 @@
 {
   "name": "prized",
   "displayName": "Prized",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Give Claude Code computers in the cloud: it puts your project on a Prized box, a Linux machine that stays on, and keeps working there with your laptop closed, and it runs code, tests and agents in Prized Sandboxes, microVMs that start in seconds.",
   "author": {
     "name": "Prized",
