@@ -1,4 +1,10 @@
 interface:
   display_name: "Prized remote workspace"
-  short_description: "A Prized box as your remote host"
+  short_description: "Open a box in the desktop app"
   default_prompt: "Set up a Prized box as a remote workspace for this project."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "prized"
+      description: "Prized boxes and sandboxes"
+      transport: "streamable_http"

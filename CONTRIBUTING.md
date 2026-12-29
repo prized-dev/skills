@@ -24,16 +24,21 @@ CI runs the same checks. Never commit a key, a `.env` file or a token.
 
 ## The ChatGPT and Codex plugin
 
-`chatgpt/` is a separate plugin for OpenAI's plugin directory, with its own `plugin.json` and Codex editions of both skills, kept in step with the Claude Code ones ([what differs and why](chatgpt/README.md#keep-it-in-step)); `.agents/plugins/marketplace.json` lists it for Codex. It lives outside `plugins/prized`, so a change to it never changes the Claude plugin or its version. Raise `version` in `chatgpt/plugin.json` with every change to it. The same rules apply (text and images only, no keys from the environment), with one difference: its skills run Prized's own installer line themselves, on the user's approval, and no other piped download, plus OpenAI's (no price figures or offers in the package, no sign-in codes) and ours (the skills name Codex, never Claude). Check it, and build the ZIP to upload at platform.openai.com/plugins:
+`chatgpt/` is a separate plugin for OpenAI's plugin directory: its own `plugin.json`, an `mcp.json` that declares Prized's hosted MCP server (type and URL only, the form the ChatGPT desktop app loads), and skills that use the server's tools ([how it fits together](chatgpt/README.md)); `.agents/plugins/marketplace.json` lists it for Codex. A change to it never changes the Claude plugin. Raise `version` in `chatgpt/plugin.json` with every change. The same rules apply (text and images only, no keys from the environment), except that the remote workspace skill runs Prized's own installer line on the user's approval. So do OpenAI's (one remote server with OAuth and no secrets, five positive and three negative review cases, no prices, plans, trials or credit in the listing) and ours (the skills name Codex, never Claude, and only tools the server publishes, as listed in `.github/scripts/fixtures/hosted-mcp-tools.json`). Check it, build the ZIP to upload, and check that too:
 
 ```sh
+python3 .github/scripts/check_chatgpt_plugin.py chatgpt
+python3 .github/scripts/build_chatgpt_plugin.py chatgpt prized-chatgpt.zip
 python3 .github/scripts/check_chatgpt_plugin.py chatgpt --zip prized-chatgpt.zip
 ```
 
-Before a release, run its prompts through Codex itself ([what this does](chatgpt/README.md#run-the-prompts-with-no-window)). It uses a real box and real sandboxes, so it is not part of CI:
+Upload `prized-chatgpt.zip`, never a ZIP of the folder: the build adds the OAuth settings the portal needs, which the folder must leave out for the desktop app to load the server.
+
+After changing a skill, run the review cases and the prompts it touches through Codex with no window (model tokens only; not part of CI):
 
 ```sh
-python3 .github/scripts/run_chatgpt_plugin_live.py --refresh --repeat 5
+python3 .github/scripts/run_chatgpt_plugin_headless.py review --states running,paused
+python3 .github/scripts/run_chatgpt_plugin_headless.py setup routing --states none,running,paused,three
 ```
 
 ## Security

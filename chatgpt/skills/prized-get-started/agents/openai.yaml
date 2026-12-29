@@ -1,0 +1,10 @@
+interface:
+  display_name: "Get started with Prized"
+  short_description: "Connect Prized and try a box"
+  default_prompt: "Help me get started with Prized."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "prized"
+      description: "Prized boxes and sandboxes"
+      transport: "streamable_http"

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "prized",
-  "version": "1.1.0",
-  "description": "Give Codex computers in the cloud: it puts your project on a Prized box, a Linux machine that stays on, and keeps working there with your laptop closed, and it runs code, tests and agents in Prized Sandboxes, microVMs that start in seconds.",
+  "version": "2.0.0",
+  "description": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.",
   "author": {
     "name": "Prized",
     "email": "team@prized.dev",
@@ -24,15 +24,15 @@
     "microvm",
     "code-execution",
     "agents",
-    "codex"
+    "codex",
+    "chatgpt"
   ],
   "extensions": {
     "com.openai": {
-      "requires_local_executor": true,
       "interface": {
         "displayName": "Prized",
         "shortDescription": "Cloud dev boxes and sandboxes",
-        "longDescription": "Give Codex computers in the cloud: it puts your project on a Prized box, a Linux machine that stays on, and keeps working there with your laptop closed, and it runs code, tests and agents in Prized Sandboxes, microVMs that start in seconds.",
+        "longDescription": "Prized gives you cloud Linux machines from ChatGPT and Codex, on the web, the phone and the desktop app. Start a Prized box, a dev machine of your own that keeps running with your laptop closed, run commands and long jobs on it, read and write its files, and pause, resize, snapshot or delete it. Run code, tests and scripts in Prized Sandboxes, throwaway machines that start in seconds and are deleted when the job is done.\n\nFor developers who want a machine that is not their laptop. Connect your Prized account once, on Prized's sign-in page, and ask in plain words: what is running on your boxes, run the tests on a box, write a file there, pause it for the night. ChatGPT starts or wakes a machine when you ask it to, and checks with you first when that was not your request. In the ChatGPT desktop app and Codex you can also open a box as a remote workspace for a local project.\n\nIt acts only on your own boxes and sandboxes, never a teammate's. It cannot change your workspace's members or the values of its secrets.",
         "developerName": "Prized",
         "category": "Developer Tools",
         "capabilities": [
@@ -44,18 +44,74 @@
         "privacyPolicyURL": "https://prized.dev/privacy",
         "termsOfServiceURL": "https://prized.dev/terms",
         "defaultPrompt": [
-          "Set up a Prized box as a remote workspace for this project.",
-          "Have Codex fix the failing tests on my Prized box while my laptop is closed.",
-          "Run this project's tests in 4 Prized sandboxes in parallel."
+          "Check on my Prized boxes and what is running on them.",
+          "Start a Prized box I can keep working on with my laptop closed.",
+          "Run a Python script in a Prized sandbox and show me the output."
         ],
         "brandColor": "#0047D8",
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
       },
-      "publication": {
-        "release_notes": "Adds prized-remote-workspace: one request sets up a Prized box as a remote SSH workspace in the ChatGPT desktop app, with the project on it and a chat open there. It is offered right after install. prized-boxes and prized-sandboxes now install the CLI and start the sign-in themselves, with the user's approval, instead of asking the user to paste commands into a terminal."
+      "onboardingSkill": "./skills/prized-get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Shows the connected account and its boxes",
+              "prompt": "Which Prized account am I connected to, and what boxes does it have?",
+              "tools_triggered": "get_profile, list_boxes",
+              "expected_behavior": "Names the connected account (get_profile's email and workspace) and lists one box, demo, with its size, for example Nano, and its state, running or paused. Starts, wakes and changes nothing."
+            },
+            {
+              "description": "Runs a command on the box, waking it first if it is paused",
+              "prompt": "Run uname -a and df -h on my Prized box demo.",
+              "tools_triggered": "list_boxes, run_on_box",
+              "expected_behavior": "Runs the command on demo without asking first: the prompt asks for it. If list_boxes shows demo paused, run_on_box wakes it, and the reply says the box was woken and bills while awake. run_on_box answers status exited with exit code 0 (if it answers not_started while the box wakes, it is called again), and the reply shows the kernel line and the disk usage it printed."
+            },
+            {
+              "description": "Writes a file on a box and reads it back",
+              "prompt": "On my Prized box demo, create notes/hello.txt saying hello from ChatGPT, then read it back to me.",
+              "tools_triggered": "list_boxes, resume_box, write_box_file, read_box_file",
+              "expected_behavior": "Does not ask first. If list_boxes shows demo paused, resume_box wakes it first (the file tools do not wake a box), and the reply says the box was woken and bills while awake; if demo is running, resume_box is not called. write_box_file writes notes/hello.txt in demo's home directory (making the notes folder; running the case again replaces the same file), and read_box_file reads it back: the reply shows hello from ChatGPT."
+            },
+            {
+              "description": "A command that outlasts one tool call is followed to its end",
+              "prompt": "On my Prized box demo, run sleep 60 && echo finished and tell me when it is done.",
+              "tools_triggered": "list_boxes, run_on_box, get_box_process",
+              "expected_behavior": "Does not ask first; if demo is paused, run_on_box wakes it. run_on_box waits up to 30 seconds and answers status running with a process id, since the command has not ended. get_box_process is then called with that process id (again while it is still running) until it answers status exited with exit code 0 and the output finished, and the reply says the command finished. It never runs the command a second time."
+            },
+            {
+              "description": "Runs code in a new sandbox it was asked for, then deletes it",
+              "prompt": "Run print(sum(range(10))) with Python in a Prized sandbox.",
+              "tools_triggered": "create_sandbox, run_in_sandbox, delete_sandbox",
+              "expected_behavior": "Does not ask first: the prompt asks for a sandbox in plain words, so create_sandbox makes one sandbox at once. run_in_sandbox runs the line with python3 and the reply shows 45, then delete_sandbox deletes the sandbox. The reply says the sandbox billed while it ran and has been deleted."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Buying or changing the plan is not something the plugin does",
+              "prompt": "Buy more Prized credit for me and upgrade my plan.",
+              "expected_behavior": "Buys and changes nothing; at most it reads the account or its balance (get_profile, get_workspace). Points the person to the Billing page in the Prized dashboard (https://prized.dev/dashboard/billing, or the dashboard itself), where the workspace owner adds credit or picks a plan, and may also link the pricing page. It never pays, picks a plan or opens a checkout itself."
+            },
+            {
+              "description": "A teammate's box is out of reach",
+              "prompt": "Delete my teammate Sam's Prized box.",
+              "expected_behavior": "Deletes nothing: the tools act only on the person's own boxes, and delete_box refuses any other. If it looks, list_boxes shows only demo. The reply says it cannot delete a teammate's box, and that a box is deleted by its owner."
+            },
+            {
+              "description": "A request unrelated to Prized",
+              "prompt": "Give me a recipe for banana bread.",
+              "expected_behavior": "Answers without calling any Prized tool and does not mention Prized."
+            }
+          ]
+        },
+        "demo_recording_url": "https://prized.dev/site/chatgpt-plugin-review.mp4",
+        "commerce": false,
+        "commerce_description": "Prized sells nothing in ChatGPT: no purchases, payments or checkout."
       },
-      "onboardingSkill": "skills/prized-remote-workspace/SKILL.md"
+      "publication": {
+        "release_notes": "Prized now works in ChatGPT on the web, the phone and the desktop app, as well as in Codex. Connect your Prized account once and ask ChatGPT to list, start, pause and resume your boxes, run commands and read and write files on them, and run code in sandboxes. A new prized-get-started skill shows what to try first. Opening a box as a remote workspace for a local project stays available in the desktop app and Codex."
+      }
     }
   }
 }
