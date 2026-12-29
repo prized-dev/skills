@@ -62,7 +62,7 @@ What agents get wrong:
 - `exec` runs what follows `--` with `bash -c` in `/home/prized/work`, so pass a shell line as one quoted string. Paths are under `/home/prized`. There is no root, so no `apt`; `pip install` and `npm install -g` go to `~/.local`.
 - A failed command is still a finished command: read its exit code and both stdout and stderr (many test runners report on stderr).
 - A relative path, in `cp`'s `<id>:<path>` or in a command, is under `/home/prized/work`. Files move one at a time, up to 100 MB each. For a folder, `tar` it here, copy the archive in, and untar it with an `exec`. For a git project, cloning inside the sandbox is often simpler.
-- Templates (`prized sandbox templates`): `prized-base-v1` (Python 3, Node 22, git, build tools; the default), `prized-agent-v1` (adds Claude Code and Codex, which need their own sign-in or key: ask the user how before you run an agent in it), and `prized-docker-v1` (adds Docker and Compose; needs a paid workspace, give it `--disk 30`).
+- Templates (`prized sandbox templates`): `prized-base-v1` (Python 3, Node 22, git, build tools; the default), `prized-agent-v2` (adds Claude Code and Codex, which need their own sign-in or key: ask the user how before you run an agent in it), and `prized-docker-v1` (adds Docker and Compose; needs a paid workspace, give it `--disk 30`).
 - The free tier (free credit only) allows 2 vCPU and 4 GB per sandbox, 10 sandboxes and 60 minutes of running each. An error that says `"tier": "free"` is that limit, not a bug: tell the user a plan or a top-up lifts it, and never pick one or pay for them. Docker on free credit answers `template_needs_payment` the same way.
 - A fork that doesn't fit answers `fork_capacity` with `fits`: fork that many or fewer.
 
